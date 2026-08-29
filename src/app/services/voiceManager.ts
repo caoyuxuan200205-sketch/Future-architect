@@ -3,6 +3,8 @@
  * 支持按角色 + 台词文本自动匹配对应的音频文件播放
  */
 
+import { audioSettings } from "./audioSettings";
+
 class VoiceManager {
   private currentAudio: HTMLAudioElement | null = null;
   private volume: number = 1.0;
@@ -705,6 +707,7 @@ class VoiceManager {
 
     const audio = new Audio(finalUrl);
     audio.preload = "auto";
+    audioSettings.register(audio);
     this.audioCache.set(finalUrl, audio);
 
     while (this.audioCache.size > this.maxCachedAudio) {
@@ -713,6 +716,7 @@ class VoiceManager {
       const oldestAudio = this.audioCache.get(oldestUrl);
       if (oldestAudio && oldestAudio !== this.currentAudio) {
         oldestAudio.pause();
+        audioSettings.unregister(oldestAudio);
         oldestAudio.removeAttribute("src");
         oldestAudio.load();
       }

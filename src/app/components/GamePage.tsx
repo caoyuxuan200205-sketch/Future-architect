@@ -15,6 +15,8 @@ import { MonthlyBillModal } from "./MonthlyBillModal";
 import { AchievementSidebarTab } from "./AchievementSidebarTab";
 import { BadgeWallShowcase } from "./BadgeWallShowcase";
 import { AchievementToast } from "./AchievementToast";
+import { AudioMuteButton } from "./AudioMuteButton";
+import { audioSettings } from "../services/audioSettings";
 import {
   ACHIEVEMENTS,
   evaluateNewAchievements,
@@ -243,6 +245,12 @@ const EVENT_NPC_NAMES: Record<string, string> = {
 const AI_WAITING_QUIPS = [
   ...LOADING_QUIPS,
 ];
+
+/** 只在事件页首次展示时播放一遍的专属音频。 */
+const ONE_SHOT_EVENT_AUDIO: Partial<Record<string, string>> = {
+  e79: "assets/audio/bgm/e79_mentor_family_twist.mp3",
+  e91: "assets/audio/bgm/e91_catch_affair.mp3",
+};
 
 interface CharacterInfo {
   name: string;
@@ -6721,12 +6729,14 @@ export function GamePage() {
       const audio = new Audio("assets/audio/bgm/e62_nayina.mp3");
       audio.volume = 0.55;
       audio.loop = true;
+      audioSettings.register(audio);
       eventBgmRef.current = audio;
       audio.play().catch(() => {
         // 浏览器自动播放策略受阻时静默容错
       });
     } else if (!shouldPlay && eventBgmRef.current) {
       eventBgmRef.current.pause();
+      audioSettings.unregister(eventBgmRef.current);
       eventBgmRef.current = null;
     }
   }, [currentEvent, phase, desktopGameSection]);
@@ -6734,43 +6744,53 @@ export function GamePage() {
     () => () => {
       if (eventBgmRef.current) {
         eventBgmRef.current.pause();
+        audioSettings.unregister(eventBgmRef.current);
         eventBgmRef.current = null;
       }
     },
     [],
   );
 
-  // ── e91「抓小三抓到教研室」专属音频：事件页首次展示时只播放一遍 ──
-  const e91BgmRef = useRef<HTMLAudioElement | null>(null);
-  const e91BgmPlayedRef = useRef(false);
+  // ── 随机事件专属音频：事件页首次展示时只播放一遍 ──
+  const oneShotEventAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playedOneShotEventIdRef = useRef<string | null>(null);
   useEffect(() => {
-    const isE91 = currentEvent?.id === "e91";
-    const shouldPlay = isE91 && phase === "event_view" && desktopGameSection === "round";
+    const eventId = currentEvent?.id ?? null;
+    const audioUrl = eventId ? ONE_SHOT_EVENT_AUDIO[eventId] : undefined;
+    const shouldPlay = Boolean(audioUrl) && phase === "event_view" && desktopGameSection === "round";
 
-    if (!isE91) e91BgmPlayedRef.current = false;
+    if (!audioUrl) playedOneShotEventIdRef.current = null;
 
-    if (shouldPlay && !e91BgmPlayedRef.current) {
-      const audio = new Audio("assets/audio/bgm/e91_catch_affair.mp3");
+    if (shouldPlay && eventId && audioUrl && playedOneShotEventIdRef.current !== eventId) {
+      if (oneShotEventAudioRef.current) {
+        oneShotEventAudioRef.current.pause();
+        audioSettings.unregister(oneShotEventAudioRef.current);
+      }
+      const audio = new Audio(audioUrl);
       audio.volume = 0.65;
       audio.loop = false;
-      e91BgmPlayedRef.current = true;
-      e91BgmRef.current = audio;
+      audioSettings.register(audio);
+      playedOneShotEventIdRef.current = eventId;
+      oneShotEventAudioRef.current = audio;
       audio.addEventListener("ended", () => {
-        if (e91BgmRef.current === audio) e91BgmRef.current = null;
+        audioSettings.unregister(audio);
+        if (oneShotEventAudioRef.current === audio) oneShotEventAudioRef.current = null;
       }, { once: true });
       audio.play().catch(() => {
         // 浏览器自动播放策略受阻时静默容错；本次事件不重复尝试，避免意外重播。
       });
-    } else if (!shouldPlay && e91BgmRef.current) {
-      e91BgmRef.current.pause();
-      e91BgmRef.current = null;
+    } else if (!shouldPlay && oneShotEventAudioRef.current) {
+      oneShotEventAudioRef.current.pause();
+      audioSettings.unregister(oneShotEventAudioRef.current);
+      oneShotEventAudioRef.current = null;
     }
   }, [currentEvent, phase, desktopGameSection]);
   useEffect(
     () => () => {
-      if (e91BgmRef.current) {
-        e91BgmRef.current.pause();
-        e91BgmRef.current = null;
+      if (oneShotEventAudioRef.current) {
+        oneShotEventAudioRef.current.pause();
+        audioSettings.unregister(oneShotEventAudioRef.current);
+        oneShotEventAudioRef.current = null;
       }
     },
     [],
@@ -6784,12 +6804,14 @@ export function GamePage() {
       const audio = new Audio("assets/audio/bgm/computer_terminal.mp3");
       audio.volume = 0.4;
       audio.loop = true;
+      audioSettings.register(audio);
       computerBgmRef.current = audio;
       audio.play().catch(() => {
         // 浏览器自动播放策略受阻时静默容错
       });
     } else if (!shouldPlay && computerBgmRef.current) {
       computerBgmRef.current.pause();
+      audioSettings.unregister(computerBgmRef.current);
       computerBgmRef.current = null;
     }
   }, [desktopGameSection]);
@@ -6797,6 +6819,7 @@ export function GamePage() {
     () => () => {
       if (computerBgmRef.current) {
         computerBgmRef.current.pause();
+        audioSettings.unregister(computerBgmRef.current);
         computerBgmRef.current = null;
       }
     },
@@ -8423,7 +8446,7 @@ export function GamePage() {
                 border: displayEvent.type === "positive" ? "1px solid rgba(74,222,128,0.2)" : "1px solid rgba(239,83,80,0.2)",
               }}
             >
-              <div className="mb-3 flex items-center gap-2">
+              <div className="mb-3 flex items-center justify-between gap-3">
                 <span
                   className="rounded px-2 py-1 text-[12px] uppercase tracking-widest"
                   style={{
@@ -8433,6 +8456,7 @@ export function GamePage() {
                 >
                   随机事件 · 分支叙事
                 </span>
+                {(displayEvent.id === "e62" || Boolean(ONE_SHOT_EVENT_AUDIO[displayEvent.id])) && <AudioMuteButton />}
               </div>
               <h3 className="mb-3 text-[18px]" style={{ color: textPrimary, fontFamily: "'Noto Serif SC', serif" }}>
                 {displayEvent.title}

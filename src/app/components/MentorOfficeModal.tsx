@@ -43,6 +43,8 @@ import {
   type GiftDialogueLine,
 } from "../npc/mentorEncounterData";
 import { TONE_LABEL, TONE_BUBBLE_COLOR, toneFromFavorability } from "../npc/npcRegistry";
+import { audioSettings } from "../services/audioSettings";
+import { AudioMuteButton } from "./AudioMuteButton";
 import { PortraitClickLayer } from "./PortraitClickLayer";
 import { voiceManager } from "../services/voiceManager";
 import { moneyToBalance, formatYuan } from "../economy/finance";
@@ -134,12 +136,14 @@ export function MentorOfficeModal({
       audio.preload = "auto";
       audio.volume = 0.4;
       audio.loop = true;
+      audioSettings.register(audio);
       officeBgmRef.current = audio;
       audio.play().catch(() => {
         // 浏览器自动播放策略受阻时静默容错
       });
     } else if (!isOpen && officeBgmRef.current) {
       officeBgmRef.current.pause();
+      audioSettings.unregister(officeBgmRef.current);
       officeBgmRef.current = null;
     }
   }, [isOpen]);
@@ -147,6 +151,7 @@ export function MentorOfficeModal({
     () => () => {
       if (officeBgmRef.current) {
         officeBgmRef.current.pause();
+        audioSettings.unregister(officeBgmRef.current);
         officeBgmRef.current = null;
       }
     },
@@ -553,6 +558,8 @@ export function MentorOfficeModal({
                 {TONE_LABEL[currentTone]}
               </span>
             </div>
+
+            <AudioMuteButton />
 
             {/* 关闭按钮 */}
             <button

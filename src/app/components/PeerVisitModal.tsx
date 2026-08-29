@@ -57,6 +57,7 @@ import {
 } from "../npc/peerData";
 import { PortraitClickLayer } from "./PortraitClickLayer";
 import { voiceManager } from "../services/voiceManager";
+import { AudioMuteButton } from "./AudioMuteButton";
 
 function PeerOptionGlyph({ option, size = 18 }: { option: PeerOption; size?: number }) {
   const id = option.id.toLowerCase();
@@ -381,6 +382,8 @@ export function PeerVisitModal({
                 {isPartner ? "专属恋人" : favorability >= 90 ? "唯一解" : favorability >= 75 ? "智性心动" : favorability >= 55 ? "亲密同门" : "初识搭子"}
               </span>
             </div>
+
+            <AudioMuteButton />
 
             {/* 关闭按钮 */}
             <button

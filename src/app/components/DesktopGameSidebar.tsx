@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { ActionBadgeIcon } from "./ActionIcon";
+import { AudioMuteButton } from "./AudioMuteButton";
 import type { SocialState, NPCMessage, NPCReplyOption, UnlockContext } from "../npc/types";
 import { TONE_BUBBLE_COLOR, NPC_REGISTRY } from "../npc/npcRegistry";
 import { checkAllUnlocks, greetNpc, sendGreeting, stageLabelFor } from "../npc/socialStore";
@@ -845,7 +846,10 @@ export function DesktopComputerPreview({ interviews, activeInterviewId, onSelect
           <p className="mb-1 text-[12px] tracking-[0.28em] text-[#c9a84c]">CAREER TERMINAL</p>
           <div className="flex items-baseline gap-3"><h2 className="text-2xl font-semibold text-slate-100 lg:text-3xl">我的电脑</h2><span className="hidden text-xs text-slate-500 sm:inline">求职 · 社交 · 通讯</span></div>
         </div>
-        <button type="button" onClick={onClose} className="flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[12px] text-slate-400 hover:bg-white/5 hover:text-white"><X size={13} /><span className="lg:hidden">返回</span><span className="hidden lg:inline">返回本回合</span></button>
+        <div className="flex items-center gap-2">
+          <AudioMuteButton />
+          <button type="button" onClick={onClose} className="flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-3 py-1.5 text-[12px] text-slate-400 hover:bg-white/5 hover:text-white"><X size={13} /><span className="lg:hidden">返回</span><span className="hidden lg:inline">返回本回合</span></button>
+        </div>
       </header>
 
       <img src="/assets/visuals/backgrounds/personal-terminal-background.webp" alt="夜间建筑工作室中的个人电脑" className="pointer-events-none absolute inset-0 hidden h-full w-full scale-[1.28] object-cover lg:block lg:translate-y-[3%]" />
