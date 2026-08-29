@@ -3,6 +3,7 @@ import { X, Send, Bot, User, Loader2, Settings, Key, Monitor, MapPinned, BookOpe
 import { searchKnowledge, localSearch } from "../../lib/knowledgeBase";
 import { askAssistantStream, ChatMessage } from "../../lib/llm";
 import { ENABLE_DESKTOP_GAME_SIDEBAR } from "../gameUiFlags";
+import { pickLoadingQuip } from "../loadingQuips";
 
 interface LocalChatMessage {
   role: "system" | "user" | "assistant";
@@ -268,7 +269,7 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
       }));
 
       // 3. 请求大模型（流式）—— 首 token 到达后切换 loading 文案
-      setLoadingText("🧠 大轩正在思考...");
+      setLoadingText(`🧠 ${pickLoadingQuip()}`);
       const abortController = new AbortController();
       const response = await askAssistantStream(
         userQuery,

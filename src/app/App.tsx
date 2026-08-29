@@ -1,8 +1,11 @@
 import React, { Component, lazy, Suspense, type ReactNode } from "react";
+import { pickLoadingQuip } from "./loadingQuips";
 
 const GamePage = lazy(() => import("./components/GamePage").then((module) => ({ default: module.GamePage })));
 
 function GameLoadingScreen() {
+  const [loadingQuip] = React.useState(pickLoadingQuip);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#050815] px-6 text-slate-100">
       <div className="w-full max-w-sm text-center">
@@ -11,7 +14,7 @@ function GameLoadingScreen() {
         <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-white/10">
           <div className="h-full w-2/5 animate-pulse rounded-full bg-gradient-to-r from-[#9b7b2f] to-[#dec678]" />
         </div>
-        <p className="mt-3 text-xs text-slate-500">首次进入需要片刻，之后访问会更快</p>
+        <p className="mt-3 text-xs text-slate-500">{loadingQuip}</p>
       </div>
     </div>
   );

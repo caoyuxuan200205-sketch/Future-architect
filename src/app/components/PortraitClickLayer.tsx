@@ -31,6 +31,15 @@ export interface PortraitClickZone {
 }
 
 let rippleCounter = 0;
+const PORTRAIT_INTERACTION_HINT_KEY = "arch_sim_portrait_interaction_hint_seen_v1";
+
+function shouldShowPortraitInteractionHint(): boolean {
+  try {
+    return localStorage.getItem(PORTRAIT_INTERACTION_HINT_KEY) !== "1";
+  } catch {
+    return true;
+  }
+}
 
 export function PortraitClickLayer({
   characterId,
@@ -55,6 +64,7 @@ export function PortraitClickLayer({
 }) {
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const [speech, setSpeech] = useState<Speech | null>(null);
+  const [showInteractionHint, setShowInteractionHint] = useState(shouldShowPortraitInteractionHint);
   const busyRef = useRef(false);
   const timersRef = useRef<number[]>([]);
 
@@ -69,6 +79,14 @@ export function PortraitClickLayer({
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (disabled) return;
+      if (showInteractionHint) {
+        setShowInteractionHint(false);
+        try {
+          localStorage.setItem(PORTRAIT_INTERACTION_HINT_KEY, "1");
+        } catch {
+          // 本地存储不可用时仍正常完成当前点击互动。
+        }
+      }
       const rect = e.currentTarget.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -113,7 +131,7 @@ export function PortraitClickLayer({
         }, 2600),
       );
     },
-    [characterId, lines, zones, disabled],
+    [characterId, lines, zones, disabled, showInteractionHint],
   );
 
   return (
@@ -122,6 +140,14 @@ export function PortraitClickLayer({
       onClick={handleClick}
       aria-hidden
     >
+      {showInteractionHint && !disabled && (
+        <div className="pointer-events-none absolute bottom-[9%] left-1/2 z-40 -translate-x-1/2 animate-pulse">
+          <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#c9a84c]/45 bg-[#060c16]/88 px-3 py-1.5 text-[12px] font-medium tracking-wide text-[#f1d77b] shadow-xl backdrop-blur-md">
+            <span className="inline-block animate-bounce" aria-hidden>☝</span>
+            点击戳一戳TA
+          </div>
+        </div>
+      )}
       {ripples.map((r) => (
         <span
           key={r.id}

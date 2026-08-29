@@ -55,6 +55,7 @@ import {
 } from "../npc/mentorEncounterData";
 import { MobileGameShell, MobileMapView } from "./mobile/MobileGameShell";
 import { ENABLE_DESKTOP_GAME_SIDEBAR } from "../gameUiFlags";
+import { LOADING_QUIPS } from "../loadingQuips";
 import { EVENT_BRANCHES, type EventBranchOption } from "../eventBranches";
 import {
   createActionMemory,
@@ -240,11 +241,7 @@ const EVENT_NPC_NAMES: Record<string, string> = {
 
 /** AI 推演等待期间的风味文案（每 5 秒轮换一句） */
 const AI_WAITING_QUIPS = [
-  "游戏作者让我转告：别催了，没 token 了快…",
-  "AI 读完你的选择，当场申请工伤，正在走流程…",
-  "命运编剧在给这个选择加反转…",
-  "你的方案正被三位导师盲审，他们吵起来了，劝架中…",
-  "后台正在用爱发电…",
+  ...LOADING_QUIPS,
 ];
 
 interface CharacterInfo {
@@ -1072,6 +1069,12 @@ const EVENTS: GameEvent[] = [
     description: "周四全组组会，导师批改图纸时突然摘下老花镜，冷冷地盯着你和坐在一起眉来眼去的对象……全场鸦雀无声，所有人都在心里默默为你背诵毕业要求。",
     effects: {},
     condition: ({ partners }) => partners.some((p) => p !== "professor" && p !== "mentor"),
+    type: "negative",
+  },
+  {
+    id: "e91", title: "抓小三抓到教研室",
+    description: "周一组会刚开到第三页，教研室的门突然被人一把推开。一位烫着卷发、拎着手提包的阿姨站在门口，中气十足地喊：‘我找你们这建筑学院陈俊生的姘头！’整个课题组瞬间安静。问题是——你们学院根本没有一个叫陈俊生的人。你刚抬起头想说她可能走错了，阿姨突然指向你：‘你不知道？好呀，那就是你！’",
+    effects: {},
     type: "negative",
   },
 ];
@@ -6732,6 +6735,42 @@ export function GamePage() {
       if (eventBgmRef.current) {
         eventBgmRef.current.pause();
         eventBgmRef.current = null;
+      }
+    },
+    [],
+  );
+
+  // ── e91「抓小三抓到教研室」专属音频：事件页首次展示时只播放一遍 ──
+  const e91BgmRef = useRef<HTMLAudioElement | null>(null);
+  const e91BgmPlayedRef = useRef(false);
+  useEffect(() => {
+    const isE91 = currentEvent?.id === "e91";
+    const shouldPlay = isE91 && phase === "event_view" && desktopGameSection === "round";
+
+    if (!isE91) e91BgmPlayedRef.current = false;
+
+    if (shouldPlay && !e91BgmPlayedRef.current) {
+      const audio = new Audio("assets/audio/bgm/e91_catch_affair.mp3");
+      audio.volume = 0.65;
+      audio.loop = false;
+      e91BgmPlayedRef.current = true;
+      e91BgmRef.current = audio;
+      audio.addEventListener("ended", () => {
+        if (e91BgmRef.current === audio) e91BgmRef.current = null;
+      }, { once: true });
+      audio.play().catch(() => {
+        // 浏览器自动播放策略受阻时静默容错；本次事件不重复尝试，避免意外重播。
+      });
+    } else if (!shouldPlay && e91BgmRef.current) {
+      e91BgmRef.current.pause();
+      e91BgmRef.current = null;
+    }
+  }, [currentEvent, phase, desktopGameSection]);
+  useEffect(
+    () => () => {
+      if (e91BgmRef.current) {
+        e91BgmRef.current.pause();
+        e91BgmRef.current = null;
       }
     },
     [],

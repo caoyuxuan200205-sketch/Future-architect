@@ -477,6 +477,9 @@ export const EVENT_META: Record<string, EventMeta> = {
     theme: "mentor", mood: "negative", baseWeight: 2.6,
     stateGate: (s) => clampFactor(s.mentorFavorability >= 85 ? 1.3 : 1.0),
   },
+  "e91": {
+    theme: "social", mood: "negative", baseWeight: 1.0,
+  },
 };
 
 // ================================================================
