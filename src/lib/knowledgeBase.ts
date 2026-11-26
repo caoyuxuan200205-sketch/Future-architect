@@ -1,3 +1,4 @@
+import { safeStorage } from "./safeStorage";
 import { supabase } from "./supabase";
 
 export interface KnowledgeChunk {
@@ -331,39 +332,98 @@ export const KNOWLEDGE_BASE: KnowledgeChunk[] = [
   }
 ];
 
-// 获取 ModelScope Qwen3-Embedding 向量 (4096维)
-async function getQueryEmbedding(query: string): Promise<number[]> {
-  const customKey = localStorage.getItem("qwen_api_key");
-  const customBaseUrl = localStorage.getItem("qwen_base_url");
+// 提取查询词元（兼容中英文与常见转行高频词切分，用于云端全文回退检索）
+const DOMAIN_TERMS = [
+  "产品经理", "产品", "转行", "导师", "大厂", "互联网", "外企", "咨询", "投行",
+  "设计院", "读博", "考公", "选调", "简历", "作品集", "面试", "群面", "实习",
+  "秋招", "春招", "暑期", "大龄", "焦虑", "延毕", "论文", "薪资", "待遇",
+  "加班", "AI", "算法", "运营", "商分", "数据", "游戏", "地产", "车企", "出海",
+];
 
-  const apiKey = customKey || import.meta.env.VITE_QWEN_API_KEY || "";
-  const baseUrl = customBaseUrl || import.meta.env.VITE_QWEN_BASE_URL || "https://api-inference.modelscope.cn/v1";
-  const model = "Qwen/Qwen3-Embedding-8B";
+function extractSearchTerms(query: string): string[] {
+  const normalized = query.trim();
+  if (!normalized) return [];
 
-  if (!apiKey) {
-    throw new Error("Missing ModelScope API Key");
+  const terms = new Set<string>();
+  const rawParts = normalized
+    .split(/[ \t\n,?.!，。？！、\-_/；：;:（）()【】\[\]"'“”‘’]+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2);
+
+  for (const part of rawParts) {
+    if (part.length <= 6) terms.add(part);
   }
 
-  const response = await fetch(`${baseUrl}/embeddings`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model: model,
-      input: query,
-      encoding_format: "float" // 强制要求 float
+  for (const dt of DOMAIN_TERMS) {
+    if (normalized.toLowerCase().includes(dt.toLowerCase())) {
+      terms.add(dt);
+    }
+  }
+
+  // 若整句未命中预设词（如连续中文长句），补充 2 字滑窗词元辅助匹配
+  if (terms.size === 0 && normalized.length >= 2) {
+    const clean = normalized.replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, "");
+    for (let i = 0; i < Math.min(clean.length - 1, 8); i += 2) {
+      terms.add(clean.slice(i, i + 2));
+    }
+  }
+
+  return Array.from(terms).slice(0, 6);
+}
+
+// 云端 Supabase 关键词检索（魔搭推理接口已下线 Qwen/Qwen3-Embedding-8B，直接走云端文本匹配保障 823 条现实案例可用）
+async function searchSupabaseKeywordChunks(query: string, topK: number): Promise<KnowledgeChunk[]> {
+  if (!supabase) return [];
+
+  const terms = extractSearchTerms(query);
+  if (terms.length === 0) return [];
+
+  const orClauses = terms
+    .flatMap((term) => {
+      const safe = term.replace(/[%_,()]/g, "");
+      if (!safe) return [];
+      return [`title.ilike.%${safe}%`, `content.ilike.%${safe}%`, `category.ilike.%${safe}%`];
     })
+    .slice(0, 12);
+
+  if (orClauses.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from("knowledge_chunks")
+    .select("id, category, title, content")
+    .or(orClauses.join(","))
+    .limit(36);
+
+  if (error || !data || data.length === 0) {
+    if (error) throw error;
+    return [];
+  }
+
+  const scored = data.map((row: any) => {
+    let score = 0;
+    const title = String(row.title || "").toLowerCase();
+    const category = String(row.category || "").toLowerCase();
+    const content = String(row.content || "").toLowerCase();
+
+    for (const term of terms) {
+      const t = term.toLowerCase();
+      if (title.includes(t)) score += 6;
+      if (category.includes(t)) score += 3;
+      if (content.includes(t)) score += 2;
+    }
+    return { row, score };
   });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Embedding API failed: ${response.status} - ${errText}`);
-  }
-
-  const data = await response.json();
-  return data.data[0].embedding;
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topK)
+    .map(({ row }) => ({
+      id: String(row.id),
+      category: row.category || "现实案例",
+      content: `【${row.title}】\n${row.content}`,
+      keywords: [],
+      title: row.title,
+    }));
 }
 
 // 本地全文/关键词匹配搜索（兜底方案）
@@ -406,41 +466,18 @@ export function localSearch(query: string, topK: number = 4): KnowledgeChunk[] {
     .slice(0, topK);
 }
 
-// 异步 RAG 检索入口
+// 异步 RAG 检索入口（优先检索 Supabase 云端 823 条转行经验切片，失败自动降级本地知识库）
 export async function searchKnowledge(query: string, topK: number = 4): Promise<KnowledgeChunk[]> {
   try {
-    console.log(`[RAG Search] Starting ModelScope Qwen3 semantic search for: "${query}"`);
-    
-    const queryEmbedding = await getQueryEmbedding(query);
-    
-    const { data, error } = await supabase.rpc("match_knowledge_chunks", {
-      query_embedding: queryEmbedding,
-      match_threshold: 0.3,
-      match_count: topK
-    });
-
-    if (error) {
-      throw error;
+    const cloudChunks = await searchSupabaseKeywordChunks(query, topK);
+    if (cloudChunks.length > 0) {
+      console.log(`[RAG Search] Cloud keyword search matched ${cloudChunks.length} chunks.`);
+      return cloudChunks;
     }
-
-    if (!data || data.length === 0) {
-      console.log(`[RAG Search] Cloud returned 0 matches. Falling back to local search.`);
-      return localSearch(query, topK);
-    }
-
-    console.log(`[RAG Search] Cloud semantic search success. Found ${data.length} matches.`);
-    
-    return data.map((row: any) => ({
-      id: row.id.toString(),
-      category: row.category,
-      content: `【${row.title}】\n${row.content}`,
-      keywords: [],
-      title: row.title,
-      similarity: row.similarity
-    }));
-
+    console.log(`[RAG Search] Cloud returned 0 matches. Falling back to local search.`);
+    return localSearch(query, topK);
   } catch (error: any) {
-    console.warn(`[RAG Search] Cloud search failed: ${error.message || error}. Falling back to local keyword matching.`);
+    console.warn(`[RAG Search] Cloud search failed: ${error?.message || error}. Falling back to local keyword matching.`);
     return localSearch(query, topK);
   }
 }

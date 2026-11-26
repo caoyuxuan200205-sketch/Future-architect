@@ -346,23 +346,24 @@ export function PeerVisitModal({
         onClick={(e) => e.stopPropagation()}
         className="relative flex h-[92vh] max-h-[860px] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[#c9a84c]/35 bg-[#07101d] shadow-[0_30px_100px_rgba(0,0,0,0.75)]"
       >
+        <div className="taptap-capsule-spacer" aria-hidden="true" />
         {/* 顶部标题栏 */}
-        <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0a1424]/90 px-6 py-4 backdrop-blur-md">
+        <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0a1424]/90 px-6 max-lg:py-3 lg:py-4 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 text-[#d7bb66] shadow-inner">
               {characterId === "lu_yuchen" ? <Briefcase size={22} /> : characterId === "bai_xu" ? <Coffee size={22} /> : characterId === "jiang_huai" ? <Flame size={22} /> : characterId === "shen_qinghuai" ? <BookOpen size={22} /> : <GraduationCap size={22} />}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium tracking-[0.2em] text-[#c9a84c] uppercase">
+                <span className="text-[11px] font-medium tracking-[0.2em] text-[#c9a84c] uppercase max-lg:hidden">
                   {characterId === "lu_yuchen" ? "CAREER ADVISOR · HOT NERD" : characterId === "bai_xu" ? "CAFE CORNER · JUNIOR" : characterId === "jiang_huai" ? "DORM 502 · ATHLETE ROOMMATE" : characterId === "shen_qinghuai" ? "LIBRARY 3F · SCHOLARLY SENIOR" : "PEER WORKSTATION"}
                 </span>
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-slate-300">
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-slate-300 max-lg:hidden">
                   {characterId === "lu_yuchen" ? "就业中心 204" : characterId === "bai_xu" ? "咖啡馆 阳光卡座" : characterId === "jiang_huai" ? "宿舍 502 室" : "中大院 302"}
                 </span>
               </div>
-              <h2 id="peer-office-title" className="text-xl font-bold text-white tracking-wide">
-                {profile.name} <span className="text-sm font-normal text-slate-400">· {profile.title}</span>
+              <h2 id="peer-office-title" className="text-xl max-lg:text-lg font-bold text-white tracking-wide whitespace-nowrap">
+                {profile.name} <span className="text-sm font-normal text-slate-400 max-lg:hidden">· {profile.title}</span>
               </h2>
             </div>
           </div>
@@ -376,7 +377,7 @@ export function PeerVisitModal({
             )}
             <div className="flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-950/30 px-3.5 py-1.5 backdrop-blur-md">
               <Heart size={15} className="text-rose-400 fill-rose-400/50 animate-pulse" />
-              <span className="text-xs text-slate-300">好感度</span>
+              <span className="text-xs text-slate-300 max-lg:hidden">好感度</span>
               <span className="font-semibold text-rose-300 text-sm">{favorability}</span>
               <span className="rounded px-1.5 py-0.5 text-[10px] font-medium bg-rose-500/20 text-rose-200 border border-rose-400/30">
                 {isPartner ? "专属恋人" : favorability >= 90 ? "唯一解" : favorability >= 75 ? "智性心动" : favorability >= 55 ? "亲密同门" : "初识搭子"}
@@ -412,7 +413,7 @@ export function PeerVisitModal({
             {/* 人物立绘主视觉 */}
             <div className="relative z-10 flex-1 flex min-h-0 items-end justify-center overflow-hidden bg-white">
               <img
-                src={profile.avatarImage || (profile as any).avatar || "/characters/shen_qinghuai.jpg"}
+                src={profile.avatarImage || (profile as any).avatar || "./characters/shen_qinghuai.jpg"}
                 alt={profile.name}
                 className="max-h-full max-w-full w-auto h-auto object-contain transition-all duration-700 animate-avg-breathe"
                 style={{ filter: "brightness(1.02) contrast(1.04)" }}
@@ -448,7 +449,7 @@ export function PeerVisitModal({
                     }`}
                   >
                     <BookOpen size={15} />
-                    <span>研习互助 · 战略与方案</span>
+                    <span>研习互助</span>
                   </button>
 
                   <button
@@ -464,7 +465,7 @@ export function PeerVisitModal({
                     }`}
                   >
                     <Flame size={15} className="text-rose-400" />
-                    <span>私密心动 · 恋爱羁绊</span>
+                    <span>私密心动</span>
                   </button>
 
                   <button
@@ -534,14 +535,14 @@ export function PeerVisitModal({
                     const isPlayer = turn.speaker === "player";
                     return (
                       <div className="flex items-start gap-3 p-2 rounded-2xl">
-                        <img
-                          src={isPlayer ? "/assets/visuals/avatars/user-avatar.png" : profile.avatarImage}
+                        {isPlayer ? <span aria-label="你的头像" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/40 text-amber-300">你</span> : <img
+                          src={profile.avatarImage}
                           alt="发言者头像"
                           onError={(e) => {
                             (e.target as HTMLElement).style.display = "none";
                           }}
                           className={`h-11 w-11 shrink-0 rounded-2xl border ${isPlayer ? "border-amber-400/40" : "border-rose-400/40"} object-cover shadow-md`}
-                        />
+                        />}
                         <div className="flex-1">
                           <div
                             onClick={showConfessionChoices ? undefined : advanceDialogue}

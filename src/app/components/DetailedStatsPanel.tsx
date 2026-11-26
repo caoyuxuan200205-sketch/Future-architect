@@ -1,3 +1,4 @@
+import { safeStorage } from "../../lib/safeStorage";
 /**
  * 研究生综合能力与状态档案面板
  * - 纯净扁平化设计：极简细线分割，字号微调至精巧黄金比例，紧凑精致
@@ -398,7 +399,7 @@ export function DetailedStatsPanel({
     if (partners && partners.length > 0) return partners;
     if (typeof window !== "undefined") {
       try {
-        const saved = localStorage.getItem("arch_sim_partners");
+        const saved = safeStorage.getItem("arch_sim_partners");
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;

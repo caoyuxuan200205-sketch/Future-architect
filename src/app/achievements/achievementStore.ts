@@ -1,3 +1,4 @@
+import { safeStorage } from "../../lib/safeStorage";
 /**
  * @file achievementStore.ts
  * @description 成就持久化存储、跨周目解锁管理与状态查询
@@ -21,9 +22,9 @@ export interface UnlockedRecord {
 
 /** 读取全局已解锁成就记录字典 (id -> record) */
 export function loadAllUnlockedRecords(): Record<string, UnlockedRecord> {
-  if (typeof window === "undefined" || !window.localStorage) return {};
+  if (typeof window === "undefined") return {};
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = safeStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
@@ -41,7 +42,7 @@ export function persistUnlockedAchievements(
   newAchievements: Achievement[],
   metadata?: { semester?: number; runIndex?: number }
 ): Record<string, UnlockedRecord> {
-  if (typeof window === "undefined" || !window.localStorage || newAchievements.length === 0) {
+  if (typeof window === "undefined" || newAchievements.length === 0) {
     return loadAllUnlockedRecords();
   }
 
@@ -58,7 +59,7 @@ export function persistUnlockedAchievements(
       };
     }
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+    safeStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
     // 触发跨组件事件广播
     window.dispatchEvent(new CustomEvent("arch_achievements_updated", { detail: existing }));
 
@@ -121,7 +122,7 @@ export function getAchievementStats(unlockedIdsOverride?: Iterable<string>) {
 
 /** 重置所有成就（用于测试/重玩） */
 export function clearAllAchievements(): void {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  localStorage.removeItem(STORAGE_KEY);
+  if (typeof window === "undefined") return;
+  safeStorage.removeItem(STORAGE_KEY);
   window.dispatchEvent(new CustomEvent("arch_achievements_updated", { detail: {} }));
 }

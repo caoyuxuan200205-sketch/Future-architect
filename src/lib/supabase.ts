@@ -1,5 +1,6 @@
 
 import { createClient } from '@supabase/supabase-js';
+import { safeStorage } from './safeStorage';
 
 // 这些环境变量需要在 Vercel 后台配置
 // VITE_SUPABASE_URL
@@ -15,5 +16,6 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder'
+  supabaseAnonKey || 'placeholder',
+  { auth: { storage: safeStorage } }
 );

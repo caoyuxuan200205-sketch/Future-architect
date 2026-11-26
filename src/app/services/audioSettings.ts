@@ -1,3 +1,4 @@
+import { safeStorage } from "../../lib/safeStorage";
 const AUDIO_MUTED_STORAGE_KEY = "arch-sim-audio-muted-v1";
 
 type AudioSettingsListener = () => void;
@@ -5,7 +6,7 @@ type AudioSettingsListener = () => void;
 function readStoredMutedState(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.localStorage.getItem(AUDIO_MUTED_STORAGE_KEY) === "true";
+    return safeStorage.getItem(AUDIO_MUTED_STORAGE_KEY) === "true";
   } catch {
     return false;
   }
@@ -28,7 +29,7 @@ class AudioSettings {
     this.muted = muted;
 
     try {
-      window.localStorage.setItem(AUDIO_MUTED_STORAGE_KEY, String(muted));
+      safeStorage.setItem(AUDIO_MUTED_STORAGE_KEY, String(muted));
     } catch {
       // 隐私模式或存储受限时，当前页面内的静音仍然有效。
     }

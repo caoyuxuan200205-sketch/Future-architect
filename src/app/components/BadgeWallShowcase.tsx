@@ -238,6 +238,7 @@ export function BadgeWallShowcase({
           aria-label="全部成就图鉴"
           data-export-hidden="true"
         >
+          <div className="taptap-capsule-spacer" aria-hidden="true" />
           <AchievementSidebarTab
             newlyUnlockedIds={currentRunUnlockedIds}
             onClose={() => setShowAllAchievements(false)}

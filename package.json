@@ -6,7 +6,13 @@
   "scripts": {
     "prebuild": "node scripts/generate-asset-manifest.mjs",
     "build": "vite build",
+    "prebuild:taptap": "node scripts/generate-asset-manifest.mjs --taptap",
+    "build:taptap": "vite build --mode taptap",
     "assets:manifest": "node scripts/generate-asset-manifest.mjs",
+    "test:compatibility": "node --test src/lib/safeStorage.test.ts scripts/compatibility.test.mjs",
+    "test:rewarded": "node --test --test-isolation=none src/app/services/rewardedReroll.test.ts",
+    "prepackage:taptap": "node scripts/check-taptap-ad-config.mjs",
+    "package:taptap": "npm run build:taptap && python scripts/package-taptap.py --output taptap-h5-v4.zip --taptap",
     "dev": "vite"
   },
   "dependencies": {
@@ -18,6 +24,7 @@
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.0",
     "@tailwindcss/vite": "4.1.12",
     "@vitejs/plugin-react": "4.7.0",
     "sharp": "^0.35.3",

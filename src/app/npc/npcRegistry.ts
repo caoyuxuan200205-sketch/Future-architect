@@ -11,7 +11,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "你的导师",       // 运行时会用真实选中的导师名替换展示
     role: "你的导师",
     emoji: "🏛️",
-    avatar: "/assets/visuals/npcs/professor.webp",
+    avatar: "./assets/visuals/npcs/professor.webp",
     personality: "INTJ · 完美主义 · 话少但每一句都压重量",
     catchphrases: ["你自己再想想。", "不够。", "这个方向有意思——但你做不出来。"],
     awayText: "（对方暂时没有回复。研究生和导师之间，沉默有时也是一种回复。）",
@@ -39,7 +39,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "沈清淮",
     role: "专硕学长",
     emoji: "📖",
-    avatar: "/characters/shen_qinghuai.jpg",
+    avatar: "./characters/shen_qinghuai.jpg",
     personality: "温润儒雅 · 手绘速写大师 · 治愈白月光",
     catchphrases: [
       "近代建筑的每一道砖石，都藏着时间的记忆。",
@@ -70,7 +70,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "张一帆",
     role: "专硕同门",
     emoji: "📐",
-    avatar: "/characters/zhang_yifan.jpg",
+    avatar: "./characters/zhang_yifan.jpg",
     personality: "和你同届入学，阳光开朗的建模鬼才，院里公认的清爽校草",
     catchphrases: [
       "哥哥，方案改累了就歇会儿！",
@@ -100,7 +100,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "陆予忱",
     role: "专硕同门 · 就业助理",
     emoji: "💼",
-    avatar: "/characters/lu_yuchen.jpg",
+    avatar: "./characters/lu_yuchen.jpg",
     personality: "禁欲高智 · 骨相极品 Hot Nerd，秋招战神与行走的 Offer 收割机",
     catchphrases: [
       "投递简历不是概率游戏，而是参数化路径最优解。",
@@ -130,7 +130,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "白栩",
     role: "专硕学弟",
     emoji: "🍰",
-    avatar: "/characters/bai_xu.jpg",
+    avatar: "./characters/bai_xu.jpg",
     personality: "软萌粘人 · 情绪价值拉满的年下小狗学弟，建筑手作狂魔",
     catchphrases: [
       "学长！快尝尝我帮你买的草莓巴斯克！",
@@ -160,7 +160,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "江淮",
     role: "健气舍友",
     emoji: "🏸",
-    avatar: "/characters/jiang_huai.jpg",
+    avatar: "./characters/jiang_huai.jpg",
     personality: "阳光直率 · 荷尔蒙爆棚的体育生舍友，羽毛球主力与护短担当",
     catchphrases: [
       "天天对着电脑画图不累吗？走，去球场出身汗！",
@@ -190,7 +190,7 @@ export const NPC_REGISTRY: Record<string, NPC> = {
     name: "顾小北",
     role: "本科好友",
     emoji: "🌳",
-    avatar: "/assets/visuals/npcs/college_friend.webp",
+    avatar: "./assets/visuals/npcs/college_friend.webp",
     personality: "不读研、已工作，是你和「社会」之间的对照组",
     catchphrases: [
       "你还在学校里卷啊？",

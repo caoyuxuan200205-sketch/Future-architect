@@ -1,3 +1,4 @@
+import { safeStorage } from "../../lib/safeStorage";
 export type AssetPreloadMode = "none" | "visuals" | "route" | "all";
 export type AssetPreloadStatus = "idle" | "loading" | "downloading" | "paused" | "complete" | "error";
 
@@ -272,8 +273,12 @@ class AssetPreloader {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     if ("caches" in window) {
-      const cache = await caches.open(ASSET_CACHE);
-      await cache.put(request, response.clone());
+      try {
+        const cache = await caches.open(ASSET_CACHE);
+        await cache.put(request, response.clone());
+      } catch {
+        // Some WebViews expose Cache Storage but reject access. The asset still loaded.
+      }
     }
     await response.blob();
   }
@@ -303,7 +308,7 @@ class AssetPreloader {
     );
     let recordedUrls = new Set<string>();
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = safeStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as { version?: string; urls?: string[] };
         if (saved.version === manifest.version && Array.isArray(saved.urls)) {
@@ -311,7 +316,7 @@ class AssetPreloader {
         }
       }
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      safeStorage.removeItem(STORAGE_KEY);
     }
 
     // Cache Storage 才是资源是否真实存在的依据；同时可修复本地进度记录丢失。
@@ -338,7 +343,7 @@ class AssetPreloader {
   private persistProgress(): void {
     if (!this.manifestVersion) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: this.manifestVersion, urls: Array.from(this.completedUrls) }));
+      safeStorage.setItem(STORAGE_KEY, JSON.stringify({ version: this.manifestVersion, urls: Array.from(this.completedUrls) }));
     } catch {
       // 存储空间不足不会影响当前会话继续下载。
     }

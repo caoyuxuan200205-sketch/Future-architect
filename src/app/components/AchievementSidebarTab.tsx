@@ -208,12 +208,12 @@ export function AchievementSidebarTab({ onClose, newlyUnlockedIds = [] }: Achiev
         {/* 搜索与分类导航 */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* 分类 Pills */}
-            <div className="flex flex-wrap gap-1.5">
+            {/* 分类 Pills：移动端单行左右滑动，桌面端保留换行 */}
+            <div className="flex flex-wrap gap-1.5 max-lg:w-full max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:px-1 max-lg:pb-1 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("all")}
-                className={`rounded-xl px-3.5 py-2 text-[14px] font-semibold tracking-tight transition-all ${
+                className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-[14px] font-semibold tracking-tight transition-all ${
                   selectedCategory === "all"
                     ? "bg-[#c9a84c] text-[#070d18] shadow-md shadow-[#c9a84c]/20"
                     : "border border-white/10 bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-white"
@@ -231,7 +231,7 @@ export function AchievementSidebarTab({ onClose, newlyUnlockedIds = [] }: Achiev
                     key={catKey}
                     type="button"
                     onClick={() => setSelectedCategory(catKey)}
-                    className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-[14px] font-semibold tracking-tight transition-all ${
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-[14px] font-semibold tracking-tight transition-all ${
                       isSelected
                         ? "bg-[#c9a84c] text-[#070d18] shadow-md shadow-[#c9a84c]/20"
                         : "border border-white/10 bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-white"

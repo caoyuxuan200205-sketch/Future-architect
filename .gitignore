@@ -122,6 +122,13 @@ Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 
+# 本地打包产物与缓存（可用 npm run package:taptap 重新生成）
+taptap-h5-*.zip
+dist-wrapped/
+.npm-cache/
+*/node_modules/
+
+
 # Large SQL data files (Database seed/import data)
 insert_knowledge_chunks.sql
 public/insert_knowledge_chunks.sql
@@ -133,9 +140,16 @@ public/insert_knowledge_chunks.sql
 .trae/
 .trae-html-share-packages/
 
-# 策划文档（保留 README.md，忽略其它根目录策划 .md）
+# 策划文档与本地草稿目录（保留 README.md，忽略其它根目录策划文档与打包草稿）
 NPC*.md
 *策划*.md
+宣传片_*.md
+开场OP_*.md
+冗余资源清理_*.md
+*.docx
 事件系统_*.md
 小程序改造方案.md
+draft_*_folder/
+taptap-upload/
+work_artifact/
 

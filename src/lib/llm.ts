@@ -1,18 +1,137 @@
+import { safeStorage } from "./safeStorage";
 import { KnowledgeChunk } from "./knowledgeBase";
 
-// 兼容魔搭社区 (ModelScope) 通义千问 (Qwen) API 格式
+// 兼容魔搭社区 (ModelScope) OpenAI 兼容推理接口（含新版 reasoning_content 思考流）
 // 支持通过环境变量或 localStorage 本地持久化配置 API Key
 
-function getConfig() {
-  const customKey = localStorage.getItem("qwen_api_key");
-  const customModel = localStorage.getItem("qwen_model");
-  const customBaseUrl = localStorage.getItem("qwen_base_url");
-  
+export const DEFAULT_MODELSCOPE_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+export const DEFAULT_MODELSCOPE_BASE_URL = "https://api-inference.modelscope.cn/v1";
+
+interface LLMRuntimeConfig {
+  apiKey: string;
+  model: string;
+  baseUrl: string;
+  usingCustomKey: boolean;
+  usingCustomModel: boolean;
+}
+
+function getEnvConfig() {
   return {
-    apiKey: customKey || import.meta.env.VITE_QWEN_API_KEY || "",
-    model: customModel || import.meta.env.VITE_QWEN_MODEL || "Qwen/Qwen3.5-35B-A3B",
-    baseUrl: customBaseUrl || import.meta.env.VITE_QWEN_BASE_URL || "https://api-inference.modelscope.cn/v1"
+    apiKey: (import.meta.env.VITE_QWEN_API_KEY || "").trim(),
+    model: (import.meta.env.VITE_QWEN_MODEL || DEFAULT_MODELSCOPE_MODEL).trim(),
+    baseUrl: (import.meta.env.VITE_QWEN_BASE_URL || DEFAULT_MODELSCOPE_BASE_URL).trim(),
   };
+}
+
+function getConfig(): LLMRuntimeConfig {
+  const customKey = (safeStorage.getItem("qwen_api_key") || "").trim();
+  const customModel = (safeStorage.getItem("qwen_model") || "").trim();
+  const customBaseUrl = (safeStorage.getItem("qwen_base_url") || "").trim();
+  const env = getEnvConfig();
+
+  return {
+    apiKey: customKey || env.apiKey,
+    model: customModel || env.model || DEFAULT_MODELSCOPE_MODEL,
+    baseUrl: (customBaseUrl || env.baseUrl || DEFAULT_MODELSCOPE_BASE_URL).replace(/\/$/, ""),
+    usingCustomKey: Boolean(customKey),
+    usingCustomModel: Boolean(customModel),
+  };
+}
+
+function parseApiErrorDetail(errText: string): string {
+  try {
+    const parsed = JSON.parse(errText);
+    return (
+      parsed?.error?.message ||
+      parsed?.errors?.message ||
+      parsed?.message ||
+      errText
+    );
+  } catch {
+    return errText;
+  }
+}
+
+export function formatModelScopeError(status: number, errText: string, model: string): string {
+  const detail = parseApiErrorDetail(errText);
+  if (status === 403 && /email verification|Magicubes/i.test(detail)) {
+    return "当前魔搭 Token 所属账号未完成邮箱安全验证（魔搭社区新规要求完成邮箱验证后才能调用免费推理接口），请前往 modelscope.cn 账号设置完成验证，或在设置中更换新的 ms- Token。";
+  }
+  if (status === 401 || status === 403) {
+    return "魔搭 API Key 无效、已过期或无调用权限，请在右下角「大轩 AI 军师」设置中更新 ms- 开头的访问令牌（或清空以恢复默认配置）。";
+  }
+  if (status === 400 && /Invalid model id|no provider supported|model.*not.*found/i.test(detail)) {
+    return `模型「${model}」在魔搭推理接口已下线或暂不支持，请在设置中清空模型 ID 以使用默认模型（${DEFAULT_MODELSCOPE_MODEL}）。`;
+  }
+  if (status === 429) {
+    return "请求过于频繁或魔搭免费推理今日额度不足，请稍后重试。";
+  }
+  return `魔搭 AI 服务请求失败（HTTP ${status}）：${detail.slice(0, 160)}`;
+}
+
+async function fetchModelScopeChatStream(
+  payload: {
+    messages: Array<{ role: string; content: string }>;
+    temperature: number;
+    max_tokens: number;
+    preferDisableThinkingForQwen?: boolean;
+  },
+  signal?: AbortSignal
+): Promise<{ response: Response; usedConfig: LLMRuntimeConfig }> {
+  const primary = getConfig();
+  const env = getEnvConfig();
+
+  const doRequest = async (cfg: LLMRuntimeConfig) => {
+    const extraParams: Record<string, unknown> = {};
+    // Qwen3.5 等长思考模型默认会生成数千字 reasoning_content，事件 JSON 裁判场景显式关闭可提速近 8 倍
+    if (payload.preferDisableThinkingForQwen && /^Qwen\/Qwen3/i.test(cfg.model)) {
+      extraParams.enable_thinking = false;
+    }
+
+    return fetch(`${cfg.baseUrl}/chat/completions`, {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: payload.messages,
+        temperature: payload.temperature,
+        max_tokens: payload.max_tokens,
+        stream: true,
+        ...extraParams,
+      }),
+    });
+  };
+
+  let response = await doRequest(primary);
+
+  // 若本地浏览器残留了旧的失效 Key 或已下线模型，而环境变量中有可用默认配置，则自动回退重试并清理坏缓存
+  if (!response.ok && (response.status === 400 || response.status === 401 || response.status === 403)) {
+    const canFallbackKey = primary.usingCustomKey && Boolean(env.apiKey) && env.apiKey !== primary.apiKey;
+    const canFallbackModel = primary.usingCustomModel && Boolean(env.model) && env.model !== primary.model;
+
+    if (canFallbackKey || canFallbackModel) {
+      const fallbackCfg: LLMRuntimeConfig = {
+        apiKey: canFallbackKey ? env.apiKey : primary.apiKey,
+        model: canFallbackModel ? env.model : primary.model,
+        baseUrl: env.baseUrl.replace(/\/$/, ""),
+        usingCustomKey: false,
+        usingCustomModel: false,
+      };
+      const retryResponse = await doRequest(fallbackCfg);
+      if (retryResponse.ok) {
+        if (canFallbackKey) safeStorage.removeItem("qwen_api_key");
+        if (canFallbackModel) safeStorage.removeItem("qwen_model");
+        console.warn("[LLM] Stale localStorage ModelScope config detected and cleared; fell back to .env defaults.");
+        return { response: retryResponse, usedConfig: fallbackCfg };
+      }
+    }
+  }
+
+  return { response, usedConfig: primary };
 }
 
 export interface ChatMessage {
@@ -98,56 +217,19 @@ export async function askAssistant(
   chatHistory: ChatMessage[] = [],
   mode: "game" | "real" = "game"
 ): Promise<string> {
-  const { apiKey, model, baseUrl } = getConfig();
-
-  if (!apiKey || !model) {
-    return (
-      "系统提示：您尚未配置魔搭社区（ModelScope）的 API Key。请点击右上角设置图标进行配置。但在正常情况下，我会根据以下知识回答您：\n" +
-      knowledgeContext.map((k) => `- ${k.content}`).join("\n")
-    );
-  }
-
-  const systemPrompt = buildSystemPrompt(mode, gameContext, knowledgeContext);
-
-  const messages = [
-    { role: "system", content: systemPrompt },
-    ...chatHistory,
-    { role: "user", content: query },
-  ];
-
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: model,
-        messages: messages,
-        temperature: 0.7,
-        max_tokens: 2000,
-      }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`API Error: ${response.status} - ${errText}`);
-    }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
-  } catch (error) {
+    return await askAssistantStream(query, knowledgeContext, gameContext, chatHistory, mode);
+  } catch (error: any) {
     console.error("LLM API calling failed:", error);
-    return "哎呀，学长的脑机接口好像断线了（ModelScope API调用失败）。你再试一次或者检查下网络和API配置？";
+    return error?.message || "哎呀，学长的脑机接口好像断线了（ModelScope API调用失败）。你再试一次或者检查下网络和API配置？";
   }
 }
 
 /**
- * 流式版本的 askAssistant：通过 SSE 逐 token 回调，让 UI 能实时显示生成进度。
- * - onToken(token, fullText) 每收到一个 token 片段就回调（fullText 是累计字符串）
- * - 请求体加 stream:true，解析 `data:` 行
- * - 失败时 throw，由调用方处理
+ * 流式版本的 askAssistant：通过 SSE 逐 token 回调，适配魔搭 reasoning_content + content 双阶段流。
+ * - onReasoning(reasoningToken, fullReasoning) 收到深度思考片段时回调
+ * - onToken(token, fullText) 每收到正式回答 token 片段时回调（fullText 是累计字符串）
+ * - 失败时 throw 带可读诊断信息的 Error，由调用方展示
  */
 export async function askAssistantStream(
   query: string,
@@ -156,9 +238,10 @@ export async function askAssistantStream(
   chatHistory: ChatMessage[] = [],
   mode: "game" | "real" = "game",
   onToken?: (token: string, fullText: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onReasoning?: (reasoningToken: string, fullReasoning: string) => void
 ): Promise<string> {
-  const { apiKey, model, baseUrl } = getConfig();
+  const { apiKey, model } = getConfig();
 
   if (!apiKey || !model) {
     const fallback =
@@ -176,29 +259,22 @@ export async function askAssistantStream(
     { role: "user", content: query },
   ];
 
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    signal,
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
+  const { response, usedConfig } = await fetchModelScopeChatStream(
+    {
       messages,
       temperature: 0.7,
-      max_tokens: 2000,
-      stream: true,
-    }),
-  });
+      // 思考模型（如 DeepSeek-V4.1 / Qwen3.5）会先输出 reasoning_content，需留足总 token 预算避免截断正文
+      max_tokens: 4096,
+    },
+    signal
+  );
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`API Error: ${response.status} - ${errText}`);
+    throw new Error(formatModelScopeError(response.status, errText, usedConfig.model));
   }
 
   if (!response.body) {
-    // 某些环境不支持 ReadableStream，降级为非流式
     const data = await response.json();
     const text = data.choices?.[0]?.message?.content ?? "";
     onToken?.(text, text);
@@ -208,55 +284,60 @@ export async function askAssistantStream(
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
+  let fullReasoning = "";
   let fullText = "";
+
+  const processPayload = (payload: string): boolean => {
+    if (!payload) return false;
+    if (payload === "[DONE]") return true;
+    try {
+      const json = JSON.parse(payload);
+      const deltaObj = json.choices?.[0]?.delta;
+      if (!deltaObj) return false;
+
+      const reasoningDelta: string = deltaObj.reasoning_content ?? "";
+      const contentDelta: string = deltaObj.content ?? "";
+
+      if (reasoningDelta) {
+        fullReasoning += reasoningDelta;
+        onReasoning?.(reasoningDelta, fullReasoning);
+      }
+      if (contentDelta) {
+        fullText += contentDelta;
+        onToken?.(contentDelta, fullText);
+      }
+    } catch {
+      // JSON 解析失败说明当前 chunk 尚未闭合，忽略单行异常
+    }
+    return false;
+  };
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
 
-    // SSE 以 \n\n 分隔事件，每个事件内有多行 data:
     const lines = buffer.split("\n");
-    buffer = lines.pop() ?? ""; // 保留最后一段可能不完整的
+    buffer = lines.pop() ?? "";
 
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed || !trimmed.startsWith("data:")) continue;
-      const payload = trimmed.slice(5).trim();
-      if (payload === "[DONE]") {
+      if (processPayload(trimmed.slice(5).trim())) {
         return fullText;
-      }
-      try {
-        const json = JSON.parse(payload);
-        const delta: string = json.choices?.[0]?.delta?.content ?? "";
-        if (delta) {
-          fullText += delta;
-          onToken?.(delta, fullText);
-        }
-      } catch {
-        // JSON 解析失败说明这个事件不完整或非标准，跳过
       }
     }
   }
 
-  // 处理 buffer 里残留的最后一段
+  buffer += decoder.decode();
   const trimmed = buffer.trim();
   if (trimmed.startsWith("data:")) {
-    const payload = trimmed.slice(5).trim();
-    if (payload && payload !== "[DONE]") {
-      try {
-        const json = JSON.parse(payload);
-        const delta: string = json.choices?.[0]?.delta?.content ?? "";
-        if (delta) {
-          fullText += delta;
-          onToken?.(delta, fullText);
-        }
-      } catch { /* ignore */ }
-    }
+    processPayload(trimmed.slice(5).trim());
   }
 
   return fullText;
 }
+
 export const CUSTOM_EVENT_STAT_KEYS = [
   "arch",
   "logic",
@@ -343,13 +424,14 @@ function sanitizeCustomEventEffects(value: unknown): Partial<Record<CustomEventS
   return effects;
 }
 
-async function readStreamedChatContent(response: Response): Promise<string> {
+async function readStreamedChatContent(response: Response): Promise<{ content: string; reasoning: string }> {
   if (!response.body) throw new Error("AI 推演服务没有返回可读取的内容，请重新推演。");
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
   let fullText = "";
+  let fullReasoning = "";
 
   const consumeLine = (line: string): boolean => {
     const trimmed = line.trim();
@@ -361,8 +443,13 @@ async function readStreamedChatContent(response: Response): Promise<string> {
 
     try {
       const data = JSON.parse(payload);
-      const delta = data?.choices?.[0]?.delta?.content;
-      if (typeof delta === "string") fullText += delta;
+      const deltaObj = data?.choices?.[0]?.delta;
+      if (typeof deltaObj?.reasoning_content === "string") {
+        fullReasoning += deltaObj.reasoning_content;
+      }
+      if (typeof deltaObj?.content === "string") {
+        fullText += deltaObj.content;
+      }
     } catch {
       // SSE 数据可能跨 chunk，未完成的部分会继续保留在 buffer 中。
     }
@@ -379,19 +466,19 @@ async function readStreamedChatContent(response: Response): Promise<string> {
     buffer = lines.pop() ?? "";
 
     for (const line of lines) {
-      if (consumeLine(line)) return fullText;
+      if (consumeLine(line)) return { content: fullText, reasoning: fullReasoning };
     }
   }
 
   buffer += decoder.decode();
   if (buffer) consumeLine(buffer);
-  return fullText;
+  return { content: fullText, reasoning: fullReasoning };
 }
 
 export async function evaluateCustomEventAction(
   input: CustomEventEvaluationInput
 ): Promise<CustomEventEvaluation> {
-  const { apiKey, model, baseUrl } = getConfig();
+  const { apiKey } = getConfig();
   if (!apiKey) {
     throw new LLMConfigurationError("尚未配置 ModelScope API Key。请打开右下角“大轩 AI 军师”的设置，只填写 API Key 并保存。模型和 Base URL 可保持为空。所有配置只保存在当前浏览器。 ");
   }
@@ -430,43 +517,39 @@ export async function evaluateCustomEventAction(
     referenceBranches: input.referenceBranches ?? [],
   };
 
-  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
-    method: "POST",
-    signal: input.signal,
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
+  const { response, usedConfig } = await fetchModelScopeChatStream(
+    {
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: JSON.stringify(userPayload) },
       ],
       temperature: 0.35,
-      max_tokens: 1000,
-      stream: true,
-    }),
-  });
+      // 留足 4096 tokens，防止模型的 reasoning_content 把输出配额耗尽导致最终 JSON 为空
+      max_tokens: 4096,
+      preferDisableThinkingForQwen: true,
+    },
+    input.signal
+  );
 
   if (!response.ok) {
     const errorText = await response.text();
     console.error("Custom event LLM request failed:", response.status, errorText);
-    if (response.status === 401 || response.status === 403) {
-      throw new LLMConfigurationError("API Key 无效或没有模型调用权限，请在大轩设置中检查后重试。");
+    const formatted = formatModelScopeError(response.status, errorText, usedConfig.model);
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      throw new LLMConfigurationError(formatted);
     }
-    if (response.status === 429) throw new Error("请求太频繁或账户额度不足，请稍后重试。");
-    throw new Error(`AI 推演服务暂时不可用（${response.status}），请稍后重试。`);
+    throw new Error(formatted);
   }
 
-  const rawContent = await readStreamedChatContent(response);
-  if (!rawContent.trim()) throw new Error("模型返回格式异常，请重新推演。");
+  const { content: rawContent, reasoning: rawReasoning } = await readStreamedChatContent(response);
+  const candidateContent = rawContent.trim() || rawReasoning.trim();
+  if (!candidateContent) throw new Error("模型返回格式异常，请重新推演。");
 
   let parsed: Record<string, unknown>;
   try {
-    parsed = extractJsonObject(rawContent);
+    parsed = extractJsonObject(candidateContent);
   } catch (error) {
-    console.error("Failed to parse custom event result:", rawContent, error);
+    console.error("Failed to parse custom event result:", { rawContent, rawReasoning }, error);
     throw new Error("模型没有按预期返回事件结果，请重新推演。");
   }
 

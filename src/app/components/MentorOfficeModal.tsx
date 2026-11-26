@@ -268,23 +268,24 @@ export function MentorOfficeModal({
           aria-labelledby="mentor-office-title"
           className="relative flex h-[92vh] max-h-[860px] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-[#c9a84c]/35 bg-[#07101d] shadow-[0_30px_100px_rgba(0,0,0,0.75)]"
         >
+          <div className="taptap-capsule-spacer" aria-hidden="true" />
           {/* 顶部标题栏 */}
-          <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0a1424]/90 px-6 py-4 backdrop-blur-md">
+          <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0a1424]/90 px-6 max-lg:py-3 lg:py-4 backdrop-blur-md">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 text-[#d7bb66] shadow-inner">
                 <GraduationCap size={22} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium tracking-[0.2em] text-[#c9a84c] uppercase">
+                  <span className="text-[11px] font-medium tracking-[0.2em] text-[#c9a84c] uppercase max-lg:hidden">
                     FACULTY OFFICE
                   </span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-slate-300">
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-slate-300 max-lg:hidden">
                     {profile.officeLocation}
                   </span>
                 </div>
-                <h2 id="mentor-office-title" className="text-xl font-bold text-white tracking-wide">
-                  {profile.name} <span className="text-sm font-normal text-slate-400">· {profile.title}</span>
+                <h2 id="mentor-office-title" className="text-xl max-lg:text-lg font-bold text-white tracking-wide whitespace-nowrap">
+                  {profile.name} <span className="text-sm font-normal text-slate-400 max-lg:hidden">· {profile.title}</span>
                 </h2>
               </div>
             </div>
@@ -521,6 +522,7 @@ export function MentorOfficeModal({
         onClick={(e) => e.stopPropagation()}
         className="relative flex h-[92vh] max-h-[860px] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[#c9a84c]/35 bg-[#07101d] shadow-[0_30px_100px_rgba(0,0,0,0.75)]"
       >
+        <div className="taptap-capsule-spacer" aria-hidden="true" />
         {/* 顶部标题栏 */}
         <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0a1424]/90 px-6 py-4 backdrop-blur-md">
           <div className="flex items-center gap-3">

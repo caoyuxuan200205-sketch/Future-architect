@@ -37,6 +37,9 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_QWEN_API_KEY: ${{ secrets.VITE_QWEN_API_KEY }}
+          VITE_QWEN_MODEL: ${{ vars.VITE_QWEN_MODEL }}
+          VITE_QWEN_BASE_URL: ${{ vars.VITE_QWEN_BASE_URL }}
         run: npm run build
         
       - name: Upload artifact

@@ -121,11 +121,27 @@
 
 @layer utilities {
   .mobile-safe-top {
-    padding-top: max(0.75rem, env(safe-area-inset-top));
+    /* taptap 构建内 applyTapTapTopInset 会写入 --taptap-top-inset（覆盖容器胶囊区）；网页构建默认 0，行为不变 */
+    padding-top: max(0.75rem, var(--taptap-top-inset, max(0.75rem, env(safe-area-inset-top))));
   }
 
   .mobile-safe-bottom {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  /* TapTap 容器胶囊菜单避让：插入到全屏面板/弹窗内容顶部，
+     把交互元素压到胶囊下方。网页构建未写入 --taptap-top-inset，
+     且桌面端（lg+）无胶囊，高度恒为 0，不产生任何视觉变化。 */
+  .taptap-capsule-spacer {
+    height: 0px;
+    flex: none;
+    pointer-events: none;
+  }
+
+  @media (max-width: 1023.98px) {
+    .taptap-capsule-spacer {
+      height: var(--taptap-top-inset, 0px);
+    }
   }
 
   .min-h-screen {

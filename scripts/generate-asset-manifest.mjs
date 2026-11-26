@@ -5,6 +5,17 @@ import path from "node:path";
 const publicDir = path.resolve("public");
 const assetsDir = path.join(publicDir, "assets");
 const outputPath = path.join(assetsDir, "asset-manifest.json");
+const tapTapBuild = process.argv.includes("--taptap") && process.env.VITE_TAPTAP_KEEP_REAL_NAMES !== "1";
+const genericEndings = new Set([
+  "expelled.webp", "self-doubt-quit.webp", "age-anxiety-pivot.webp",
+  "stress-breakdown.webp", "delayed-graduation.webp", "failed.webp",
+]);
+
+function isBrandedAsset(url) {
+  if (url.startsWith("/assets/visuals/schools/") || url.startsWith("/assets/visuals/companies/")) return true;
+  if (url.startsWith("/assets/visuals/endings/")) return !genericEndings.has(path.posix.basename(url));
+  return false;
+}
 
 function collectFiles(directory) {
   if (!fs.existsSync(directory)) return [];
@@ -13,7 +24,9 @@ function collectFiles(directory) {
     if (entry.isDirectory()) return collectFiles(absolutePath);
     if (absolutePath === outputPath) return [];
     const relativePath = path.relative(publicDir, absolutePath).split(path.sep).join("/");
-    return [{ url: `/${relativePath}`, size: fs.statSync(absolutePath).size }];
+    const url = `/${relativePath}`;
+    if (tapTapBuild && isBrandedAsset(url)) return [];
+    return [{ url, size: fs.statSync(absolutePath).size }];
   });
 }
 

@@ -3,9 +3,9 @@ const ASSET_PATH_MARKER = "/assets/";
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
+    Promise.resolve().then(() => caches.keys())
       .then((keys) => Promise.all(keys.filter((key) => key.startsWith("architecture-simulator-assets-") && key !== ASSET_CACHE).map((key) => caches.delete(key))))
+      .catch(() => undefined)
       .then(() => self.clients.claim()),
   );
 });
@@ -25,16 +25,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const cachePromise = caches.open(ASSET_CACHE);
-  const cachedResponsePromise = cachePromise.then((cache) => cache.match(request));
-  const updatePromise = cachePromise.then((cache) =>
-    fetch(request).then((networkResponse) => {
-      if (networkResponse.ok && networkResponse.status === 200) {
-        return cache.put(request, networkResponse.clone()).then(() => networkResponse);
+  const cachePromise = Promise.resolve().then(() => caches.open(ASSET_CACHE)).catch(() => null);
+  const cachedResponsePromise = cachePromise.then((cache) => cache ? cache.match(request) : undefined).catch(() => undefined);
+  const updatePromise = fetch(request).then(async (networkResponse) => {
+      const cache = await cachePromise;
+      if (cache && networkResponse.ok && networkResponse.status === 200) {
+        try { await cache.put(request, networkResponse.clone()); } catch { /* Cache quota must not block a successful response. */ }
       }
       return networkResponse;
-    }),
-  );
+    });
 
   // 命中缓存时立即返回，同时在后台刷新；首次访问则等待网络响应。
   event.waitUntil(updatePromise.catch(() => undefined));

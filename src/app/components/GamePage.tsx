@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect, useRef, useMemo, type CSSProperties } from "react";
+import { safeStorage } from "../../lib/safeStorage";
+import { useState, useCallback, useEffect, useRef, useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { RefreshCw, ChevronRight, ChevronDown, Zap, TrendingUp, TrendingDown, BookOpen, TriangleAlert, BriefcaseBusiness, CheckCircle2, Pencil, Check, X, Share2, Save, FolderOpen, Trash2, Settings, CircleHelp } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { evaluateCustomEventAction } from "../../lib/llm";
@@ -17,6 +18,8 @@ import { BadgeWallShowcase } from "./BadgeWallShowcase";
 import { AchievementToast } from "./AchievementToast";
 import { AudioMuteButton } from "./AudioMuteButton";
 import { audioSettings } from "../services/audioSettings";
+import { getTapTapRewardedReroll, HAS_TAPTAP_AD_UNIT_ID, IS_TAPTAP_BUILD, TAPTAP_AD_READY_AT } from "../services/rewardedReroll";
+import { fictionalizeTapTapData } from "../services/taptapDisplay";
 import {
   ACHIEVEMENTS,
   evaluateNewAchievements,
@@ -1204,7 +1207,7 @@ const COMPANIES: Company[] = [
   { id: "vanke", name: "万科", category: "传统路径", thresholds: { arch: 63, network: 50 }, description: "住宅开发商的白月光" },
   { id: "longfor", name: "龙湖", category: "传统路径", thresholds: { arch: 60, network: 47 }, description: "空间即服务" },
   { id: "seu_design", name: "东南大学建筑设计研究院", category: "传统路径", thresholds: { arch: 65 }, description: "学院派建筑高地" },
-  { id: "gad", name: "gad", category: "传统路径", thresholds: { arch: 63 }, description: "高品质商业建筑设计" },
+  { id: "gad", name: IS_TAPTAP_BUILD ? "稿得建筑" : "gad", category: "传统路径", thresholds: { arch: 63 }, description: "高品质商业建筑设计" },
   { id: "cushman", name: "戴德梁行", category: "传统路径", thresholds: { arch: 55, english: 60, network: 45 }, description: "全球领先的房地产服务商" },
   { id: "cbre", name: "世邦魏理仕", category: "传统路径", thresholds: { arch: 57, english: 62, network: 47 }, description: "全球商业地产服务与投资管理平台" },
   { id: "jll", name: "仲量联行", category: "传统路径", thresholds: { arch: 56, english: 63, network: 47 }, description: "塑造房地产的美好未来" },
@@ -1739,124 +1742,124 @@ function getOfferRouteId(offerId: string | null): string | null {
 }
 
 const COMPANY_LOGOS: Record<string, string> = {
-  tencent: "/assets/visuals/companies/tencent.webp",
-  bytedance: "/assets/visuals/companies/bytedance.webp",
-  alibaba: "/assets/visuals/companies/alibaba.webp",
-  jd: "/assets/visuals/companies/jd.webp",
-  baidu: "/assets/visuals/companies/baidu.webp",
-  kuaishou: "/assets/visuals/companies/kuaishou.webp",
-  google: "/assets/visuals/companies/google.webp",
-  microsoft: "/assets/visuals/companies/microsoft.webp",
-  meta: "/assets/visuals/companies/meta.webp",
-  mckinsey: "/assets/visuals/companies/mckinsey.webp",
-  bcg: "/assets/visuals/companies/bcg.webp",
-  bain: "/assets/visuals/companies/bain.webp",
-  deloitte: "/assets/visuals/companies/deloitte.webp",
-  tesla: "/assets/visuals/companies/tesla.webp",
-  li: "/assets/visuals/companies/li.webp",
-  xpeng: "/assets/visuals/companies/xpeng.webp",
-  byd: "/assets/visuals/companies/byd.webp",
-  netease: "/assets/visuals/companies/netease.webp",
-  beike: "/assets/visuals/companies/beike.webp",
-  iflytek: "/assets/visuals/companies/iflytek.webp",
-  xiaohongshu: "/assets/visuals/companies/xiaohongshu.webp",
-  bilibili: "/assets/visuals/companies/bilibili.webp",
-  dewu: "/assets/visuals/companies/dewu.webp",
-  ctrip: "/assets/visuals/companies/ctrip.webp",
-  didi: "/assets/visuals/companies/didi.webp",
-  iqiyi: "/assets/visuals/companies/iqiyi.webp",
-  keep: "/assets/visuals/companies/keep.webp",
-  soul: "/assets/visuals/companies/soul.webp",
-  boss: "/assets/visuals/companies/boss.webp",
-  fanka: "/assets/visuals/companies/fanka.webp",
-  mixue: "/assets/visuals/companies/mixue.webp",
-  chayan: "/assets/visuals/companies/chayan.webp",
-  zuoyebang: "/assets/visuals/companies/zuoyebang.webp",
-  yuanfudao: "/assets/visuals/companies/yuanfudao.webp",
-  cadg: "/assets/visuals/companies/cadg.webp",
-  vanke: "/assets/visuals/companies/vanke.webp",
-  longfor: "/assets/visuals/companies/longfor.webp",
-  cushman: "/assets/visuals/companies/cushman.webp",
-  cbre: "/assets/visuals/companies/cbre.webp",
-  jll: "/assets/visuals/companies/jll.webp",
-  amazon: "/assets/visuals/companies/amazon.webp",
-  apple: "/assets/visuals/companies/apple.webp",
-  nio: "/assets/visuals/companies/nio.webp",
-  cicc: "/assets/visuals/companies/cicc.webp",
-  citic: "/assets/visuals/companies/citic.webp",
-  goldman: "/assets/visuals/companies/goldman-sachs.webp",
-  morgan: "/assets/visuals/companies/morgan-stanley.webp",
-  moji: "/assets/visuals/companies/moji.webp",
-  ecadi: "/assets/visuals/companies/ecadi.webp",
-  seu_design: "/assets/visuals/companies/seu-design.webp",
-  gad: "/assets/visuals/companies/gad.webp",
-  meituan: "/assets/visuals/companies/meituan.webp",
-  pdd: "/assets/visuals/companies/pdd.webp",
-  antgroup: "/assets/visuals/companies/antgroup.webp",
+  tencent: "./assets/visuals/companies/tencent.webp",
+  bytedance: "./assets/visuals/companies/bytedance.webp",
+  alibaba: "./assets/visuals/companies/alibaba.webp",
+  jd: "./assets/visuals/companies/jd.webp",
+  baidu: "./assets/visuals/companies/baidu.webp",
+  kuaishou: "./assets/visuals/companies/kuaishou.webp",
+  google: "./assets/visuals/companies/google.webp",
+  microsoft: "./assets/visuals/companies/microsoft.webp",
+  meta: "./assets/visuals/companies/meta.webp",
+  mckinsey: "./assets/visuals/companies/mckinsey.webp",
+  bcg: "./assets/visuals/companies/bcg.webp",
+  bain: "./assets/visuals/companies/bain.webp",
+  deloitte: "./assets/visuals/companies/deloitte.webp",
+  tesla: "./assets/visuals/companies/tesla.webp",
+  li: "./assets/visuals/companies/li.webp",
+  xpeng: "./assets/visuals/companies/xpeng.webp",
+  byd: "./assets/visuals/companies/byd.webp",
+  netease: "./assets/visuals/companies/netease.webp",
+  beike: "./assets/visuals/companies/beike.webp",
+  iflytek: "./assets/visuals/companies/iflytek.webp",
+  xiaohongshu: "./assets/visuals/companies/xiaohongshu.webp",
+  bilibili: "./assets/visuals/companies/bilibili.webp",
+  dewu: "./assets/visuals/companies/dewu.webp",
+  ctrip: "./assets/visuals/companies/ctrip.webp",
+  didi: "./assets/visuals/companies/didi.webp",
+  iqiyi: "./assets/visuals/companies/iqiyi.webp",
+  keep: "./assets/visuals/companies/keep.webp",
+  soul: "./assets/visuals/companies/soul.webp",
+  boss: "./assets/visuals/companies/boss.webp",
+  fanka: "./assets/visuals/companies/fanka.webp",
+  mixue: "./assets/visuals/companies/mixue.webp",
+  chayan: "./assets/visuals/companies/chayan.webp",
+  zuoyebang: "./assets/visuals/companies/zuoyebang.webp",
+  yuanfudao: "./assets/visuals/companies/yuanfudao.webp",
+  cadg: "./assets/visuals/companies/cadg.webp",
+  vanke: "./assets/visuals/companies/vanke.webp",
+  longfor: "./assets/visuals/companies/longfor.webp",
+  cushman: "./assets/visuals/companies/cushman.webp",
+  cbre: "./assets/visuals/companies/cbre.webp",
+  jll: "./assets/visuals/companies/jll.webp",
+  amazon: "./assets/visuals/companies/amazon.webp",
+  apple: "./assets/visuals/companies/apple.webp",
+  nio: "./assets/visuals/companies/nio.webp",
+  cicc: "./assets/visuals/companies/cicc.webp",
+  citic: "./assets/visuals/companies/citic.webp",
+  goldman: "./assets/visuals/companies/goldman-sachs.webp",
+  morgan: "./assets/visuals/companies/morgan-stanley.webp",
+  moji: "./assets/visuals/companies/moji.webp",
+  ecadi: "./assets/visuals/companies/ecadi.webp",
+  seu_design: "./assets/visuals/companies/seu-design.webp",
+  gad: "./assets/visuals/companies/gad.webp",
+  meituan: "./assets/visuals/companies/meituan.webp",
+  pdd: "./assets/visuals/companies/pdd.webp",
+  antgroup: "./assets/visuals/companies/antgroup.webp",
 };
 const COMPANY_ENDING_BACKGROUNDS: Record<string, string> = {
-  tencent: "/assets/visuals/endings/tencent.webp",
-  bytedance: "/assets/visuals/endings/bytedance.webp",
-  alibaba: "/assets/visuals/endings/alibaba.webp",
-  jd: "/assets/visuals/endings/jd.webp",
-  baidu: "/assets/visuals/endings/baidu.webp",
-  kuaishou: "/assets/visuals/endings/kuaishou.webp",
-  google: "/assets/visuals/endings/google.webp",
-  microsoft: "/assets/visuals/endings/microsoft.webp",
-  amazon: "/assets/visuals/endings/amazon.webp",
-  meta: "/assets/visuals/endings/meta.webp",
-  apple: "/assets/visuals/endings/apple.webp",
-  mckinsey: "/assets/visuals/endings/mckinsey.webp",
-  bcg: "/assets/visuals/endings/bcg.webp",
-  bain: "/assets/visuals/endings/bain.webp",
-  deloitte: "/assets/visuals/endings/deloitte.webp",
-  tesla: "/assets/visuals/endings/tesla.webp",
-  nio: "/assets/visuals/endings/nio.webp",
-  li: "/assets/visuals/endings/li.webp",
-  xpeng: "/assets/visuals/endings/xpeng.webp",
-  byd: "/assets/visuals/endings/byd.webp",
-  citic: "/assets/visuals/endings/citic.webp",
-  cicc: "/assets/visuals/endings/cicc.webp",
-  goldman: "/assets/visuals/endings/goldman.webp",
-  morgan: "/assets/visuals/endings/morgan.webp",
-  netease: "/assets/visuals/endings/netease.webp",
-  beike: "/assets/visuals/endings/beike.webp",
-  iflytek: "/assets/visuals/endings/iflytek.webp",
-  xiaohongshu: "/assets/visuals/endings/xiaohongshu.webp",
-  bilibili: "/assets/visuals/endings/bilibili.webp",
-  dewu: "/assets/visuals/endings/dewu.webp",
-  ctrip: "/assets/visuals/endings/ctrip.webp",
-  didi: "/assets/visuals/endings/didi.webp",
-  iqiyi: "/assets/visuals/endings/iqiyi.webp",
-  keep: "/assets/visuals/endings/keep.webp",
-  soul: "/assets/visuals/endings/soul.webp",
-  boss: "/assets/visuals/endings/boss.webp",
-  moji: "/assets/visuals/endings/moji.webp",
-  fanka: "/assets/visuals/endings/fanka.webp",
-  mixue: "/assets/visuals/endings/mixue.webp",
-  chayan: "/assets/visuals/endings/chayan.webp",
-  zuoyebang: "/assets/visuals/endings/zuoyebang.webp",
-  yuanfudao: "/assets/visuals/endings/yuanfudao.webp",
-  cadg: "/assets/visuals/endings/cadg.webp",
-  ecadi: "/assets/visuals/endings/ecadi.webp",
-  vanke: "/assets/visuals/endings/vanke.webp",
-  longfor: "/assets/visuals/endings/longfor.webp",
-  seu_design: "/assets/visuals/endings/seu-design.webp",
-  gad: "/assets/visuals/endings/gad.webp",
-  cushman: "/assets/visuals/endings/cushman.webp",
-  cbre: "/assets/visuals/endings/cbre.webp",
-  jll: "/assets/visuals/endings/jll.webp",
-  meituan: "/assets/visuals/endings/meituan.webp",
-  pdd: "/assets/visuals/endings/pdd.webp",
-  antgroup: "/assets/visuals/endings/antgroup.webp",
+  tencent: "./assets/visuals/endings/tencent.webp",
+  bytedance: "./assets/visuals/endings/bytedance.webp",
+  alibaba: "./assets/visuals/endings/alibaba.webp",
+  jd: "./assets/visuals/endings/jd.webp",
+  baidu: "./assets/visuals/endings/baidu.webp",
+  kuaishou: "./assets/visuals/endings/kuaishou.webp",
+  google: "./assets/visuals/endings/google.webp",
+  microsoft: "./assets/visuals/endings/microsoft.webp",
+  amazon: "./assets/visuals/endings/amazon.webp",
+  meta: "./assets/visuals/endings/meta.webp",
+  apple: "./assets/visuals/endings/apple.webp",
+  mckinsey: "./assets/visuals/endings/mckinsey.webp",
+  bcg: "./assets/visuals/endings/bcg.webp",
+  bain: "./assets/visuals/endings/bain.webp",
+  deloitte: "./assets/visuals/endings/deloitte.webp",
+  tesla: "./assets/visuals/endings/tesla.webp",
+  nio: "./assets/visuals/endings/nio.webp",
+  li: "./assets/visuals/endings/li.webp",
+  xpeng: "./assets/visuals/endings/xpeng.webp",
+  byd: "./assets/visuals/endings/byd.webp",
+  citic: "./assets/visuals/endings/citic.webp",
+  cicc: "./assets/visuals/endings/cicc.webp",
+  goldman: "./assets/visuals/endings/goldman.webp",
+  morgan: "./assets/visuals/endings/morgan.webp",
+  netease: "./assets/visuals/endings/netease.webp",
+  beike: "./assets/visuals/endings/beike.webp",
+  iflytek: "./assets/visuals/endings/iflytek.webp",
+  xiaohongshu: "./assets/visuals/endings/xiaohongshu.webp",
+  bilibili: "./assets/visuals/endings/bilibili.webp",
+  dewu: "./assets/visuals/endings/dewu.webp",
+  ctrip: "./assets/visuals/endings/ctrip.webp",
+  didi: "./assets/visuals/endings/didi.webp",
+  iqiyi: "./assets/visuals/endings/iqiyi.webp",
+  keep: "./assets/visuals/endings/keep.webp",
+  soul: "./assets/visuals/endings/soul.webp",
+  boss: "./assets/visuals/endings/boss.webp",
+  moji: "./assets/visuals/endings/moji.webp",
+  fanka: "./assets/visuals/endings/fanka.webp",
+  mixue: "./assets/visuals/endings/mixue.webp",
+  chayan: "./assets/visuals/endings/chayan.webp",
+  zuoyebang: "./assets/visuals/endings/zuoyebang.webp",
+  yuanfudao: "./assets/visuals/endings/yuanfudao.webp",
+  cadg: "./assets/visuals/endings/cadg.webp",
+  ecadi: "./assets/visuals/endings/ecadi.webp",
+  vanke: "./assets/visuals/endings/vanke.webp",
+  longfor: "./assets/visuals/endings/longfor.webp",
+  seu_design: "./assets/visuals/endings/seu-design.webp",
+  gad: "./assets/visuals/endings/gad.webp",
+  cushman: "./assets/visuals/endings/cushman.webp",
+  cbre: "./assets/visuals/endings/cbre.webp",
+  jll: "./assets/visuals/endings/jll.webp",
+  meituan: "./assets/visuals/endings/meituan.webp",
+  pdd: "./assets/visuals/endings/pdd.webp",
+  antgroup: "./assets/visuals/endings/antgroup.webp",
 };
 const ENDING_BACKGROUNDS: Record<string, string> = {
-  expelled: "/assets/visuals/endings/expelled.webp",
-  self_doubt_quit: "/assets/visuals/endings/self-doubt-quit.webp",
-  age_anxiety_pivot: "/assets/visuals/endings/age-anxiety-pivot.webp",
-  stress_breakdown: "/assets/visuals/endings/stress-breakdown.webp",
-  delayed_graduation: "/assets/visuals/endings/delayed-graduation.webp",
-  failed: "/assets/visuals/endings/failed.webp",
+  expelled: "./assets/visuals/endings/expelled.webp",
+  self_doubt_quit: "./assets/visuals/endings/self-doubt-quit.webp",
+  age_anxiety_pivot: "./assets/visuals/endings/age-anxiety-pivot.webp",
+  stress_breakdown: "./assets/visuals/endings/stress-breakdown.webp",
+  delayed_graduation: "./assets/visuals/endings/delayed-graduation.webp",
+  failed: "./assets/visuals/endings/failed.webp",
 };
 const OFFER_CATEGORY_ACCENTS: Record<string, string> = {
   "互联网大厂": "#5b8cff",
@@ -3500,60 +3503,60 @@ function mentorDisplayName(m: Mentor | null): string | null {
 }
 
 function mentorAvatar(m: Mentor | null): string {
-  if (!m) return "/assets/visuals/npcs/professor_academic.webp";
+  if (!m) return "./assets/visuals/npcs/professor_academic.webp";
   const actualName = (m.customName && m.customName.trim()) ? m.customName.trim() : m.name;
   switch (actualName) {
     // 传统学术型 (academic)
     case "齐廷宝":
-      return "/assets/visuals/npcs/professor_academic.webp";
+      return "./assets/visuals/npcs/professor_academic.webp";
     case "童敦桢":
-      return "/assets/visuals/npcs/professor_academic_tong.webp"; // 海浪画
+      return "./assets/visuals/npcs/professor_academic_tong.webp"; // 海浪画
     case "葛慎康":
-      return "/assets/visuals/npcs/professor_academic_ge.webp"; // 茶杯与线装书
+      return "./assets/visuals/npcs/professor_academic_ge.webp"; // 茶杯与线装书
     case "朱薇亚":
-      return "/assets/visuals/npcs/professor_academic_zhu.webp"; // 青花瓷瓶白梅
+      return "./assets/visuals/npcs/professor_academic_zhu.webp"; // 青花瓷瓶白梅
 
     // 放养自由型 (hands_off)
     case "钱晓茜":
-      return "/assets/visuals/npcs/professor_hands_off.webp";
+      return "./assets/visuals/npcs/professor_hands_off.webp";
     case "沈剑葳":
-      return "/assets/visuals/npcs/professor_hands_off_shen.webp"; // 红发卡通
+      return "./assets/visuals/npcs/professor_hands_off_shen.webp"; // 红发卡通
     case "李诸葛":
-      return "/assets/visuals/npcs/professor_hands_off_li.webp"; // 图纸上睡觉的猫
+      return "./assets/visuals/npcs/professor_hands_off_li.webp"; // 图纸上睡觉的猫
     case "旸葳":
-      return "/assets/visuals/npcs/professor_hands_off_yang.webp"; // 水彩朝阳山脉
+      return "./assets/visuals/npcs/professor_hands_off_yang.webp"; // 水彩朝阳山脉
 
     // 实践工程型 (practice)
     case "程恺":
-      return "/assets/visuals/npcs/professor_practice.webp";
+      return "./assets/visuals/npcs/professor_practice.webp";
     case "何建民":
-      return "/assets/visuals/npcs/professor_practice_he.webp"; // 鲸鱼雕塑
+      return "./assets/visuals/npcs/professor_practice_he.webp"; // 鲸鱼雕塑
     case "崔泰宁":
-      return "/assets/visuals/npcs/professor_practice_cui.webp"; // 混凝土高楼与蓝天
+      return "./assets/visuals/npcs/professor_practice_cui.webp"; // 混凝土高楼与蓝天
     case "恺宁":
-      return "/assets/visuals/npcs/professor_practice_kai.webp"; // 蓝图、比例尺与眼镜
+      return "./assets/visuals/npcs/professor_practice_kai.webp"; // 蓝图、比例尺与眼镜
 
     // 海归前沿型 (overseas)
     case "常彤":
-      return "/assets/visuals/npcs/professor_overseas.webp";
+      return "./assets/visuals/npcs/professor_overseas.webp";
     case "张青":
-      return "/assets/visuals/npcs/professor_overseas_zhang.webp"; // 城市夜景
+      return "./assets/visuals/npcs/professor_overseas_zhang.webp"; // 城市夜景
     case "庄惟":
-      return "/assets/visuals/npcs/professor_overseas_zhuang.webp"; // 极简包豪斯几何海报
+      return "./assets/visuals/npcs/professor_overseas_zhuang.webp"; // 极简包豪斯几何海报
     case "彤青":
-      return "/assets/visuals/npcs/professor_overseas_tong.webp"; // 跨海大桥鸟瞰
+      return "./assets/visuals/npcs/professor_overseas_tong.webp"; // 跨海大桥鸟瞰
 
     default:
       switch (m.id) {
         case "hands_off":
-          return "/assets/visuals/npcs/professor_hands_off.webp";
+          return "./assets/visuals/npcs/professor_hands_off.webp";
         case "practice":
-          return "/assets/visuals/npcs/professor_practice.webp";
+          return "./assets/visuals/npcs/professor_practice.webp";
         case "overseas":
-          return "/assets/visuals/npcs/professor_overseas.webp";
+          return "./assets/visuals/npcs/professor_overseas.webp";
         case "academic":
         default:
-          return "/assets/visuals/npcs/professor_academic.webp";
+          return "./assets/visuals/npcs/professor_academic.webp";
       }
   }
 }
@@ -4516,7 +4519,8 @@ function MentorResumeModal({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-3 right-3 rounded-full bg-black/50 text-white w-8 h-8 flex items-center justify-center hover:bg-[#c9a84c] hover:text-[#070c1c] transition-colors cursor-pointer"
+            className="absolute right-3 top-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/50 text-white hover:bg-[#c9a84c] hover:text-[#070c1c] transition-colors cursor-pointer"
+            style={{ top: "calc(0.75rem + var(--taptap-top-inset, 0px))" }}
           >
             ✕
           </button>
@@ -4736,6 +4740,7 @@ function MentorDetailModal({
             onClick={onClose}
             aria-label="关闭导师详情"
             className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-[#c9a84c] hover:text-[#070c1c]"
+            style={{ top: "calc(0.75rem + var(--taptap-top-inset, 0px))" }}
           >
             ✕
           </button>
@@ -5103,7 +5108,7 @@ const LOCAL_SAVE_SLOT_KEYS = [
 function readLocalSaveSlotSummaries(): Array<LocalSaveSlotSummary | null> {
   if (typeof window === "undefined") return [null, null, null];
   return LOCAL_SAVE_SLOT_KEYS.map((storageKey, slotIndex) => {
-    const saved = localStorage.getItem(storageKey);
+    const saved = safeStorage.getItem(storageKey);
     if (!saved) return null;
     try {
       const data = JSON.parse(saved) as Record<string, any>;
@@ -5112,14 +5117,14 @@ function readLocalSaveSlotSummaries(): Array<LocalSaveSlotSummary | null> {
         slotIndex,
         savedAt: typeof data.savedAt === "string" ? data.savedAt : new Date(0).toISOString(),
         playerName: typeof data.character?.name === "string" ? data.character.name : "未命名同学",
-        schoolName: typeof data.character?.masterSchool === "string" ? data.character.masterSchool : "未知学校",
+        schoolName: typeof data.character?.masterSchool === "string" ? fictionalizeTapTapData(data.character.masterSchool) : "未知学校",
         semester: typeof data.semester === "number" ? data.semester : 1,
         round: typeof data.round === "number" ? data.round : 1,
         phase: data.phase as GamePhase,
       };
     } catch (error) {
       console.error(`Failed to read save slot ${slotIndex + 1}`, error);
-      localStorage.removeItem(storageKey);
+      safeStorage.removeItem(storageKey);
       return null;
     }
   });
@@ -5146,6 +5151,7 @@ function LocalSaveSettings({
   onDelete: (slotIndex: number) => void;
   onRestart: () => void;
 }) {
+  const persistent = useSyncExternalStore(safeStorage.subscribe, safeStorage.isPersistent);
   const [confirmAction, setConfirmAction] = useState<
     { type: "overwrite" | "delete"; slotIndex: number } | { type: "restart" } | null
   >(null);
@@ -5184,13 +5190,14 @@ function LocalSaveSettings({
       }}
     >
       <div className="max-h-[calc(100vh-3rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#c9a84c]/25 bg-[#080e1b] shadow-[0_28px_90px_rgba(0,0,0,0.65)]">
+        <div className="taptap-capsule-spacer" aria-hidden="true" />
         <header className="flex items-center gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#c9a84c]/10 text-[#dec678]">
             <Settings size={18} />
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="local-save-settings-title" className="text-[17px] font-semibold text-slate-100">设置与存档</h2>
-            <p className="mt-0.5 text-[10px] text-slate-500">存档仅保存在当前浏览器，换设备或清理数据后不会同步。</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">{persistent ? "存档仅保存在当前浏览器，换设备或清理数据后不会同步。" : "设备存储受限：存档暂存在本次页面中，刷新或退出后可能丢失。"}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="关闭设置" className="rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-white">
             <X size={17} />
@@ -5268,7 +5275,7 @@ function LocalSaveSettings({
 
           <footer className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center">
             <p className="flex min-w-0 flex-1 items-center gap-2 text-[10px] text-slate-600">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />游戏过程会自动保存，三个存档格用于保留不同人生路线。
+              <span className={`h-1.5 w-1.5 rounded-full ${persistent ? "bg-emerald-400" : "bg-amber-400"}`} />{persistent ? "游戏过程会自动保存，三个存档格用于保留不同人生路线。" : "当前仅可临时保存，请勿依赖退出后的进度恢复。"}
             </p>
             <button type="button" disabled={!canSave} onClick={() => setConfirmAction({ type: "restart" })} className="flex items-center justify-center gap-2 rounded-lg border border-red-400/15 px-4 py-2.5 text-[11px] text-red-200 transition hover:bg-red-400/[0.06] disabled:cursor-not-allowed disabled:opacity-35">
               <RefreshCw size={13} />重新开始
@@ -5409,6 +5416,17 @@ export function GamePage() {
   const [phase, setPhase] = useState<GamePhase>("intro");
   const [character, setCharacter] = useState<CharacterInfo | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [rerollPending, setRerollPending] = useState(false);
+  const rerollPendingRef = useRef(false);
+  const [adWaitSeconds, setAdWaitSeconds] = useState(() => Math.max(0, Math.ceil((TAPTAP_AD_READY_AT - Date.now()) / 1000)));
+  const [rerollFeedback, setRerollFeedback] = useState("");
+  useEffect(() => {
+    if (!IS_TAPTAP_BUILD || adWaitSeconds === 0) return;
+    const timer = window.setInterval(() => {
+      setAdWaitSeconds(Math.max(0, Math.ceil((TAPTAP_AD_READY_AT - Date.now()) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [adWaitSeconds]);
   /** 导师加成与初始论文分应用后的快照，用于三年成长评分。 */
   const [initialStats, setInitialStats] = useState<Stats | null>(null);
   const [mentor, setMentor] = useState<Mentor | null>(null);
@@ -5506,7 +5524,7 @@ export function GamePage() {
   // 伴侣与表白羁绊状态（支持多对象）
   const [partners, setPartners] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem("arch_sim_partners");
+      const saved = safeStorage.getItem("arch_sim_partners");
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -5515,7 +5533,7 @@ export function GamePage() {
 
   const [confessedNpcIds, setConfessedNpcIds] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem("arch_sim_confessed_npcs");
+      const saved = safeStorage.getItem("arch_sim_confessed_npcs");
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -5527,7 +5545,7 @@ export function GamePage() {
       if (prev.includes(npcId)) return prev;
       const next = [...prev, npcId];
       try {
-        localStorage.setItem("arch_sim_partners", JSON.stringify(next));
+        safeStorage.setItem("arch_sim_partners", JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -5538,7 +5556,7 @@ export function GamePage() {
       if (prev.includes(npcId)) return prev;
       const next = [...prev, npcId];
       try {
-        localStorage.setItem("arch_sim_confessed_npcs", JSON.stringify(next));
+        safeStorage.setItem("arch_sim_confessed_npcs", JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -5886,6 +5904,7 @@ export function GamePage() {
   ]);
 
   const restoreGameState = useCallback((data: Record<string, any>) => {
+    data = fictionalizeTapTapData(data);
     if (!data.phase || data.phase === "intro") return false;
 
     tracker.restoreGameId(data.trackingIds?.gameId);
@@ -5977,9 +5996,9 @@ export function GamePage() {
     if (phase === "intro") return;
     try {
       const gameState = buildGameState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
+      const persisted = safeStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
       setLocalSaveUpdatedAt(gameState.savedAt);
-      if (showFeedback) setLocalSaveFeedback("进度已保存到当前浏览器");
+      if (showFeedback) setLocalSaveFeedback(persisted ? "进度已保存到当前浏览器" : "进度仅保留在本次页面中，刷新或退出后可能丢失");
     } catch (error) {
       console.error("Failed to save game", error);
       setLocalSaveFeedback("保存失败，请检查浏览器存储权限");
@@ -5995,7 +6014,7 @@ export function GamePage() {
 
   // 首次进入时自动读取上一次本地进度。
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = safeStorage.getItem(STORAGE_KEY);
     if (!saved) return;
     try {
       const data = JSON.parse(saved) as Record<string, any>;
@@ -6004,7 +6023,7 @@ export function GamePage() {
       }
     } catch (error) {
       console.error("Failed to load save game", error);
-      localStorage.removeItem(STORAGE_KEY);
+      safeStorage.removeItem(STORAGE_KEY);
       setLocalSaveUpdatedAt(null);
     }
   }, [restoreGameState]);
@@ -6014,9 +6033,9 @@ export function GamePage() {
     if (phase === "intro") return;
     try {
       const gameState = buildGameState();
-      localStorage.setItem(LOCAL_SAVE_SLOT_KEYS[slotIndex], JSON.stringify(gameState));
+      const persisted = safeStorage.setItem(LOCAL_SAVE_SLOT_KEYS[slotIndex], JSON.stringify(gameState));
       setLocalSaveSlots(readLocalSaveSlotSummaries());
-      setLocalSaveFeedback(`已保存到存档 ${slotIndex + 1}`);
+      setLocalSaveFeedback(persisted ? `已保存到存档 ${slotIndex + 1}` : `存档 ${slotIndex + 1} 仅在本次页面有效，退出后可能丢失`);
     } catch (error) {
       console.error("Failed to save slot", error);
       setLocalSaveFeedback("保存失败，请检查浏览器存储权限");
@@ -6025,7 +6044,7 @@ export function GamePage() {
 
   const loadLocalGame = useCallback((slotIndex: number) => {
     setLocalSaveFeedback("");
-    const saved = localStorage.getItem(LOCAL_SAVE_SLOT_KEYS[slotIndex]);
+    const saved = safeStorage.getItem(LOCAL_SAVE_SLOT_KEYS[slotIndex]);
     if (!saved) {
       setLocalSaveSlots(readLocalSaveSlotSummaries());
       setLocalSaveFeedback(`存档 ${slotIndex + 1} 不存在`);
@@ -6044,9 +6063,9 @@ export function GamePage() {
   }, [restoreGameState]);
 
   const deleteLocalSave = useCallback((slotIndex: number) => {
-    localStorage.removeItem(LOCAL_SAVE_SLOT_KEYS[slotIndex]);
+    const persisted = safeStorage.removeItem(LOCAL_SAVE_SLOT_KEYS[slotIndex]);
     setLocalSaveSlots(readLocalSaveSlotSummaries());
-    setLocalSaveFeedback(`存档 ${slotIndex + 1} 已删除`);
+    setLocalSaveFeedback(persisted ? `存档 ${slotIndex + 1} 已删除` : "仅移除了本次页面内的存档，设备上的旧存档未能删除");
   }, []);
 
   // === 埋点 game_quit：监听页面隐藏/关闭，记录退出点 ===
@@ -6198,7 +6217,7 @@ export function GamePage() {
         distribution = aggregateGameResultRows(rows);
       }
 
-      setGlobalDistribution(distribution);
+      setGlobalDistribution(fictionalizeTapTapData(distribution));
     } catch (error) {
       console.error("Supabase: 全服分布获取失败", error);
       setDistributionError("暂时无法读取全服分布，请稍后重试");
@@ -6230,7 +6249,7 @@ export function GamePage() {
       if (error) throw error;
       const result = data && typeof data === "object" ? data as Record<string, unknown> : {};
       setLeaderboardTotal(Number(result.totalPlayers ?? 0));
-      setLeaderboardRows(Array.isArray(result.rows) ? result.rows as LeaderboardRow[] : []);
+      setLeaderboardRows(fictionalizeTapTapData(Array.isArray(result.rows) ? result.rows as LeaderboardRow[] : []));
     } catch (error) {
       console.error("Supabase: 排行榜读取失败", error);
       setLeaderboardRows([]);
@@ -6258,11 +6277,12 @@ export function GamePage() {
     tracker.startNewGame();
     tracker.track("game_start", {
       entry_source: document.referrer ? "external" : "direct",
-      is_returning_player: localStorage.getItem("tracker_anonymous_id") !== null,
+      is_returning_player: safeStorage.getItem("tracker_anonymous_id") !== null,
       name_length: normalizedName.length,
     }, { phase: "intro" });
     setPlayerNameInput(normalizedName);
     setPlayerNameError("");
+    setRerollFeedback("");
     setCharacter(c);
     setStats(s);
     setInitialStats(null);
@@ -6279,6 +6299,37 @@ export function GamePage() {
     setActionMemory(createActionMemory());
     setPhase("chargen");
   }, [playerNameInput]);
+
+  const rerollBackground = useCallback(async () => {
+    if (!character || rerollPendingRef.current) return;
+    if (IS_TAPTAP_BUILD) {
+      if (Date.now() < TAPTAP_AD_READY_AT) return;
+      const gateway = getTapTapRewardedReroll();
+      if (!gateway) {
+        setRerollFeedback("激励视频广告尚未配置或暂不可用，当前背景可直接继续游戏。");
+        return;
+      }
+      rerollPendingRef.current = true;
+      setRerollPending(true);
+      setRerollFeedback("正在准备激励视频…");
+      try {
+        const result = await gateway.watch();
+        if (result !== "completed") {
+          setRerollFeedback(result === "dismissed" ? "未看完广告，背景保持不变。" : "暂无可播放的广告，请稍后再试。");
+          return;
+        }
+      } finally {
+        rerollPendingRef.current = false;
+        setRerollPending(false);
+      }
+    }
+    const next = generateCharacter(character.name);
+    setCharacter(next.character);
+    setStats(next.stats);
+    setInitialStats(null);
+    roundStartStatsRef.current = next.stats;
+    setRerollFeedback(IS_TAPTAP_BUILD ? "广告已看完，已生成新背景。" : "");
+  }, [character]);
 
   const confirmCharacter = useCallback(() => {
     // === 埋点 character_confirm ===
@@ -6653,7 +6704,7 @@ export function GamePage() {
     setCustomEventActionFeedback("");
 
     try {
-      const evaluation = await evaluateCustomEventAction({
+      const evaluation = fictionalizeTapTapData(await evaluateCustomEventAction({
         event: {
           id: currentEvent.id,
           title: personalizeMentorText(currentEvent.title, mentor),
@@ -6670,7 +6721,7 @@ export function GamePage() {
           effects: branch.effects,
         })),
         signal: controller.signal,
-      });
+      }));
 
       setUsedFreeActionFlag(true);
       setTimeout(() => {
@@ -7535,7 +7586,7 @@ export function GamePage() {
       reset_phase: "ending",
       final_ending_id: ending?.id ?? null,
     });
-    localStorage.removeItem(STORAGE_KEY);
+    safeStorage.removeItem(STORAGE_KEY);
     clearAllAchievements();
     setPhase("intro");
     setCharacter(null);
@@ -7608,8 +7659,8 @@ export function GamePage() {
     // ── 恋爱羁绊线：清空伴侣/表白记录（含全局 localStorage，防止跨局残留"开局即恋爱"）──
     setPartners([]);
     setConfessedNpcIds([]);
-    localStorage.removeItem("arch_sim_partners");
-    localStorage.removeItem("arch_sim_confessed_npcs");
+    safeStorage.removeItem("arch_sim_partners");
+    safeStorage.removeItem("arch_sim_confessed_npcs");
     // 各角色好感度回到初始值，解锁/初遇状态重置，保证 80 好感表白流程在新局重新生效
     setPeerFavorability(70);
     setLuYuchenFavorability(50);
@@ -7705,9 +7756,11 @@ export function GamePage() {
           backgroundImage: `linear-gradient(90deg, rgba(5,8,20,0.98) 0%, rgba(5,8,20,0.9) 34%, rgba(5,8,20,0.42) 65%, rgba(5,8,20,0.16) 100%), url("./assets/visuals/hero/architecture-career-hero.webp")`,
           backgroundSize: "cover",
           backgroundPosition: "center",
+          paddingTop: "calc(1.5rem + var(--taptap-top-inset, 0px))",
         }}
         className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-6 lg:py-8"
       >
+        <div className="taptap-capsule-spacer" aria-hidden="true" />
         <LocalSaveSettings
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
@@ -7796,7 +7849,7 @@ export function GamePage() {
           </button>
           <ResourcePreloadStatus />
           <div className="mt-3 flex flex-col items-center gap-1 text-[11px]" style={{ color: "rgba(180,200,240,0.3)" }}>
-             <p>手机与电脑端均可完整体验，游戏进度会自动保存在本机。</p>
+             <p>手机与电脑端均可体验；存储可用时，游戏进度会自动保存在本机。</p>
              <p>本游戏纯属虚构，如有雷同，那可真是太巧了。</p>
           </div>
         </div>
@@ -7813,6 +7866,7 @@ export function GamePage() {
           backgroundImage: 'linear-gradient(90deg, rgba(5,8,20,0.98) 0%, rgba(5,8,20,0.92) 38%, rgba(5,8,20,0.46) 66%, rgba(5,8,20,0.16) 100%), url("./assets/visuals/hero/architecture-career-hero.webp")',
           backgroundSize: "cover",
           backgroundPosition: "center",
+          paddingTop: "calc(1.5rem + var(--taptap-top-inset, 0px))",
         }}
         className="relative flex min-h-screen flex-col items-center justify-center overflow-y-auto px-4 py-6 sm:px-6 lg:py-8"
       >
@@ -7874,19 +7928,26 @@ export function GamePage() {
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
             <button
               onClick={confirmCharacter}
+              disabled={rerollPending}
               className="rounded-xl py-3.5 text-[15px] transition-all hover:opacity-90"
               style={{ background: accent, color: "#070d1c" }}
             >
               就是这个背景，继续 →
             </button>
             <button
-              onClick={startGame}
-              className="flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[13px] transition-all hover:bg-white/[0.04]"
+              onClick={() => { void rerollBackground(); }}
+              disabled={rerollPending || (IS_TAPTAP_BUILD && (!HAS_TAPTAP_AD_UNIT_ID || adWaitSeconds > 0))}
+              className="flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[13px] transition-all hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
               style={{ background: "rgba(5,8,20,0.68)", color: textSecondary, border: "1px solid " + border }}
             >
-              <RefreshCw size={12} /> 重新生成
+              <RefreshCw size={12} /> {IS_TAPTAP_BUILD ? !HAS_TAPTAP_AD_UNIT_ID ? "激励视频广告位未配置" : rerollPending ? "正在播放广告…" : adWaitSeconds > 0 ? `${adWaitSeconds} 秒后可看广告重生成` : "看完整广告 · 重新生成" : "重新生成"}
             </button>
           </div>
+          {IS_TAPTAP_BUILD && (
+            <p role="status" className="mt-2 text-[12px]" style={{ color: textSecondary }}>
+              {rerollFeedback || (!HAS_TAPTAP_AD_UNIT_ID ? "当前背景可直接继续游戏；配置激励视频广告位后才能重生成。" : "每次重新生成需完整观看 1 条视频；也可直接用当前背景继续。")}
+            </p>
+          )}
           <AIAssistant gameContext={{ character, stats, mentor, semester, phase, ending }} />
         </div>
       </div>
@@ -7902,6 +7963,7 @@ export function GamePage() {
           backgroundImage: 'linear-gradient(90deg, rgba(5,8,20,0.99) 0%, rgba(5,8,20,0.94) 42%, rgba(5,8,20,0.48) 69%, rgba(5,8,20,0.16) 100%), url("./assets/visuals/hero/architecture-career-hero.webp")',
           backgroundSize: "cover",
           backgroundPosition: "center",
+          paddingTop: "calc(1.5rem + var(--taptap-top-inset, 0px))",
         }}
         className="relative flex min-h-screen flex-col items-center justify-start overflow-y-auto px-4 py-6 sm:px-5 lg:justify-center lg:py-7"
       >
@@ -8050,7 +8112,8 @@ export function GamePage() {
         {thesisProposalWarning && (
           <div
             role="alert"
-            className="fixed left-1/2 top-4 z-[120] w-[min(92vw,640px)] -translate-x-1/2 rounded-xl border border-amber-400/40 bg-[#1a1408]/95 px-5 py-3.5 text-[13px] leading-relaxed text-amber-100 shadow-2xl backdrop-blur"
+            className="fixed left-1/2 z-[120] w-[min(92vw,640px)] -translate-x-1/2 rounded-xl border border-amber-400/40 bg-[#1a1408]/95 px-5 py-3.5 text-[13px] leading-relaxed text-amber-100 shadow-2xl backdrop-blur"
+            style={{ top: "calc(1rem + var(--taptap-top-inset, 0px))" }}
           >
             <div className="flex items-start gap-3">
               <span className="mt-0.5 shrink-0 text-base">⚠</span>
@@ -8307,11 +8370,12 @@ export function GamePage() {
         <main className={`${ENABLE_DESKTOP_GAME_SIDEBAR ? (desktopGameSection === "round" ? "block" : "hidden") : "block"} relative flex-1 overflow-y-auto px-4 pb-28 pt-5 sm:px-6 lg:p-8 ${ENABLE_DESKTOP_GAME_SIDEBAR ? (desktopGameSection === "round" ? "lg:mx-auto lg:block lg:w-full lg:max-w-5xl" : "lg:hidden") : "lg:block"}`}>
           {/* 简历弹窗 */}
           {isResumeOpen && (
-            <div className="fixed inset-0 z-[100] p-6 flex flex-col" style={{ background: bg }}>
+            <div className="fixed inset-0 z-[100] flex flex-col p-6" style={{ background: bg }}>
+              <div className="taptap-capsule-spacer" aria-hidden="true" />
               <button
                 onClick={() => setIsResumeOpen(false)}
-                className="absolute top-4 right-6 z-[110] px-4 py-2 rounded-xl text-[14px]"
-                style={{ background: accent, color: "#070d1c" }}
+                className="absolute right-6 top-4 z-[110] rounded-xl px-4 py-2 text-[14px]"
+                style={{ background: accent, color: "#070d1c", top: "calc(1rem + var(--taptap-top-inset, 0px))" }}
               >
                 关闭简历 ×
               </button>
@@ -9374,6 +9438,7 @@ export function GamePage() {
                 }}
                 aria-label="关闭投递界面"
                 className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-slate-400 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                style={{ top: "calc(0.75rem + var(--taptap-top-inset, 0px))" }}
               >
                 <X size={16} />
               </button>
@@ -9391,7 +9456,7 @@ export function GamePage() {
                   {currentOfferedInternships.map((option) => {
                     const selected = selectedInternshipIds.includes(option.id);
                     const fit = getInternshipFitInfo(option, stats);
-                    const cardLogo = option.companyId ? COMPANY_LOGOS[option.companyId] : undefined;
+                    const cardLogo = !IS_TAPTAP_BUILD && option.companyId ? COMPANY_LOGOS[option.companyId] : undefined;
                     return (
                       <button
                         key={option.id}
@@ -9634,7 +9699,7 @@ export function GamePage() {
     const offerPageStyle: CSSProperties = {
       ...pageStyle,
       backgroundImage:
-        'linear-gradient(rgba(5, 8, 20, 0.74), rgba(5, 8, 20, 0.82)), url("/assets/visuals/backgrounds/game-dashboard-background.webp")',
+        'linear-gradient(rgba(5, 8, 20, 0.74), rgba(5, 8, 20, 0.82)), url("./assets/visuals/backgrounds/game-dashboard-background.webp")',
       backgroundSize: "cover",
       backgroundPosition: "center",
       backgroundRepeat: "no-repeat",
@@ -9674,7 +9739,7 @@ export function GamePage() {
                 const meta = COMPANY_OFFER_META[c.id] ?? { salary: "面议", perks: c.description, level: "中厂" as const };
                 const selected = selectedOfferId === c.id;
                 const companyAccent = OFFER_CATEGORY_ACCENTS[c.category] ?? accent;
-                const logo = COMPANY_LOGOS[c.id];
+                const logo = IS_TAPTAP_BUILD ? undefined : COMPANY_LOGOS[c.id];
                 const perkItems = meta.perks.split("·").map((item) => item.trim()).filter(Boolean);
                 return (
                   <button
@@ -9747,7 +9812,7 @@ export function GamePage() {
     const finalEnding = ending || ENDINGS[0]; // 回退到第一个结局以防万一
     const qualified = receivedOffers || [];
     const selectedCompany = qualified.find((company) => company.id === selectedOfferId);
-    const endingBackground = selectedCompany
+    const endingBackground = selectedCompany && !IS_TAPTAP_BUILD
       ? COMPANY_ENDING_BACKGROUNDS[selectedCompany.id] ?? ENDING_BACKGROUNDS[finalEnding.id]
       : ENDING_BACKGROUNDS[finalEnding.id];
     const endingPageStyle: CSSProperties = endingBackground ? {
@@ -10306,7 +10371,7 @@ export function GamePage() {
                 <p className="mt-2 text-[13px] leading-relaxed" style={{ color: textSecondary }}>进入《我是一个“建”人》，看看三年后的你会走向哪一种结局。</p>
               </div>
               <div className="shrink-0 rounded-xl bg-white p-2">
-                <img src="/assets/visuals/share/game-qr.webp" alt="游戏二维码" className="h-28 w-28" />
+                <img src="./assets/visuals/share/game-qr.webp" alt="游戏二维码" className="h-28 w-28" />
               </div>
             </div>
           )}

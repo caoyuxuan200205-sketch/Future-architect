@@ -1,3 +1,4 @@
+import { safeStorage } from "../../lib/safeStorage";
 /**
  * ============================================================
  * tracker.ts — 游戏数据埋点服务（单例）
@@ -65,10 +66,10 @@ function uuid(): string {
 }
 
 function getOrCreateAnonId(): string {
-  let id = localStorage.getItem(ANON_ID_KEY);
+  let id = safeStorage.getItem(ANON_ID_KEY);
   if (!id) {
     id = uuid();
-    localStorage.setItem(ANON_ID_KEY, id);
+    safeStorage.setItem(ANON_ID_KEY, id);
   }
   return id;
 }
@@ -235,8 +236,9 @@ class Tracker {
 
   private loadQueue(): QueuedEvent[] {
     try {
-      const raw = localStorage.getItem(QUEUE_KEY);
-      return raw ? JSON.parse(raw) : [];
+      const raw = safeStorage.getItem(QUEUE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -244,7 +246,7 @@ class Tracker {
 
   private saveQueue(): void {
     try {
-      localStorage.setItem(QUEUE_KEY, JSON.stringify(this.queue));
+      safeStorage.setItem(QUEUE_KEY, JSON.stringify(this.queue));
     } catch {
       // localStorage 满了或其他问题，静默
     }

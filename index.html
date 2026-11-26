@@ -1,13 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>我是一个“建”人 —— 建筑转行模拟器</title>
+  <script src="./boot.js"></script>
 </head>
 
 <body>
+  <section id="boot-status" style="padding:48px 24px;background:#070c18;color:#eee;min-height:100vh;font:16px/1.7 sans-serif;box-sizing:border-box">
+    <h1 style="font-size:24px">正在启动游戏</h1>
+    <p id="boot-message" role="status">正在加载游戏程序，请稍候。</p>
+    <button id="boot-retry" type="button" hidden>重新加载</button>
+    <details><summary>查看诊断信息（可截图反馈）</summary><pre id="boot-details" style="white-space:pre-wrap;overflow-wrap:anywhere">阶段：入口加载 · 版本：H5-v3</pre></details>
+    <noscript>当前环境未启用 JavaScript，无法运行游戏。请在 TapTap 客户端中重新打开。</noscript>
+  </section>
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
 </body>

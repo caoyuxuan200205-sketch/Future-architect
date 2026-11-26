@@ -1,10 +1,16 @@
 import React, { Component, lazy, Suspense, type ReactNode } from "react";
 import { pickLoadingQuip } from "./loadingQuips";
+import { StorageNotice } from "./components/StorageNotice";
 
 const GamePage = lazy(() => import("./components/GamePage").then((module) => ({ default: module.GamePage })));
 
 function GameLoadingScreen() {
   const [loadingQuip] = React.useState(pickLoadingQuip);
+  const [slow, setSlow] = React.useState(false);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 15000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#050815] px-6 text-slate-100">
@@ -15,6 +21,10 @@ function GameLoadingScreen() {
           <div className="h-full w-2/5 animate-pulse rounded-full bg-gradient-to-r from-[#9b7b2f] to-[#dec678]" />
         </div>
         <p className="mt-3 text-xs text-slate-500">{loadingQuip}</p>
+        {slow && <div className="mt-6 text-sm text-amber-200" role="status">
+          <p>加载时间较长，请检查网络。你可以继续等待，或重新加载。</p>
+          <button className="mt-3 underline" onClick={() => window.location.reload()}>重新加载</button>
+        </div>}
       </div>
     </div>
   );
@@ -50,14 +60,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     window.location.reload();
   };
 
-  handleClearCacheAndReset = () => {
-    try {
-      localStorage.removeItem("arch_sim_local_saves_v1");
-      localStorage.removeItem("arch_career_achievements_unlocked_v1");
-    } catch {}
-    window.location.reload();
-  };
-
   render() {
     if (this.state.hasError) {
       return (
@@ -67,7 +69,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
               <span className="text-3xl">⚠️</span>
               <div>
                 <h2 className="text-xl font-bold">程序加载遇到了一点小波折</h2>
-                <p className="text-xs text-slate-400">别慌，你的游戏存档与数据依然完好</p>
+                <p className="text-xs text-slate-400">请检查网络后重试。重试不会主动删除已保存的存档。</p>
               </div>
             </div>
             {this.state.error && (
@@ -75,6 +77,12 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
                 {this.state.error.toString()}
               </div>
             )}
+            <details className="mt-3 break-all text-xs text-slate-400">
+              <summary>查看诊断信息（可截图反馈）</summary>
+              <p>阶段：游戏模块加载或渲染 · 版本：H5-v3</p>
+              <p>{navigator.userAgent}</p>
+              <p>入口协议：{window.location.protocol}</p>
+            </details>
             <div className="mt-5 flex gap-3">
               <button
                 type="button"
@@ -82,13 +90,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
                 className="flex-1 rounded-xl bg-[#c9a84c] py-2.5 text-xs font-bold text-[#070d1a] transition hover:bg-[#dec678]"
               >
                 刷新页面重试
-              </button>
-              <button
-                type="button"
-                onClick={this.handleClearCacheAndReset}
-                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs text-slate-300 hover:bg-white/10"
-              >
-                清除缓存重载
               </button>
             </div>
           </div>
@@ -102,6 +103,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 export default function App() {
   return (
     <ErrorBoundary>
+      <StorageNotice />
       <Suspense fallback={<GameLoadingScreen />}>
         <GamePage />
       </Suspense>

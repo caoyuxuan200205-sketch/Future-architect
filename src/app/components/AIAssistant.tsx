@@ -1,9 +1,11 @@
+import { safeStorage } from "../../lib/safeStorage";
 import React, { useState, useRef, useEffect } from "react";
 import { X, Send, Bot, User, Loader2, Settings, Key, Monitor, MapPinned, BookOpenCheck, BriefcaseBusiness } from "lucide-react";
 import { searchKnowledge, localSearch } from "../../lib/knowledgeBase";
-import { askAssistantStream, ChatMessage } from "../../lib/llm";
+import { askAssistantStream, ChatMessage, DEFAULT_MODELSCOPE_MODEL, DEFAULT_MODELSCOPE_BASE_URL } from "../../lib/llm";
 import { ENABLE_DESKTOP_GAME_SIDEBAR } from "../gameUiFlags";
 import { pickLoadingQuip } from "../loadingQuips";
+import { fictionalizeTapTapData } from "../services/taptapDisplay";
 
 interface LocalChatMessage {
   role: "system" | "user" | "assistant";
@@ -32,11 +34,9 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
   const [loadingText, setLoadingText] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [utilityNotice, setUtilityNotice] = useState<"computer" | "map" | null>(null);
-  const [qwenKeyInput, setQwenKeyInput] = useState(() => localStorage.getItem("qwen_api_key") || "");
-  const [qwenModelInput, setQwenModelInput] = useState(() => localStorage.getItem("qwen_model") || "");
-  const [qwenBaseUrlInput, setQwenBaseUrlInput] = useState(() => localStorage.getItem("qwen_base_url") || "");
-  const [doubaoApiKeyInput, setDoubaoApiKeyInput] = useState(() => localStorage.getItem("doubao_api_key") || "");
-  const [doubaoEmbeddingEpInput, setDoubaoEmbeddingEpInput] = useState(() => localStorage.getItem("doubao_embedding_ep") || "");
+  const [qwenKeyInput, setQwenKeyInput] = useState(() => safeStorage.getItem("qwen_api_key") || "");
+  const [qwenModelInput, setQwenModelInput] = useState(() => safeStorage.getItem("qwen_model") || "");
+  const [qwenBaseUrlInput, setQwenBaseUrlInput] = useState(() => safeStorage.getItem("qwen_base_url") || "");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // 电脑端拉伸大小逻辑
@@ -261,6 +261,7 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
         retrievedChunks = await searchKnowledge(userQuery, 10);
         setLoadingText("🔍 已检索到相关案例，正在准备提问...");
       }
+      retrievedChunks = fictionalizeTapTapData(retrievedChunks);
 
       // 2. 截取最近的几条历史记录传给大模型，避免上下文过长
       const chatHistoryForLLM = newMessages.slice(-5).map(m => ({
@@ -268,31 +269,40 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
         content: m.content
       }));
 
-      // 3. 请求大模型（流式）—— 首 token 到达后切换 loading 文案
+      // 3. 请求大模型（流式）—— 区分深度思考阶段与正式输出阶段
       setLoadingText(`🧠 ${pickLoadingQuip()}`);
       const abortController = new AbortController();
+      let hasStartedReasoning = false;
       const response = await askAssistantStream(
         userQuery,
         retrievedChunks,
         gameContext,
         chatHistoryForLLM,
         activeTab,
-        (token, fullText) => {
-          // 收到首 token 后切文案，提示用户正在输出
+        (_token, fullText) => {
           if (streamingText === "") setLoadingText("✍️ 大轩正在输出...");
-          updateStreamingAssistant(fullText);
+          updateStreamingAssistant(fictionalizeTapTapData(fullText));
         },
         abortController.signal,
+        () => {
+          if (!hasStartedReasoning && streamingText === "") {
+            hasStartedReasoning = true;
+            setLoadingText("🧠 大轩正在深度思考推演...");
+          }
+        },
       );
 
       // 流式结束后，把占位消息转成正式消息（清除 __streamId），并附加 retrievedSources
       setMessages(prev => prev.map(m =>
         m.__streamId === assistantPlaceholderId
-          ? { role: "assistant" as const, content: response || streamingText, retrievedSources: retrievedChunks }
+          ? { role: "assistant" as const, content: fictionalizeTapTapData(response || streamingText), retrievedSources: retrievedChunks }
           : m
       ));
-    } catch (error) {
-      const errText = "啊这...学长脑子突然短路了，稍后再试一下吧。";
+    } catch (error: any) {
+      const detail = typeof error?.message === "string" && error.message.trim()
+        ? error.message.trim()
+        : "啊这...学长脑子突然短路了，稍后再试一下吧。";
+      const errText = `⚠️ ${detail}`;
       setMessages(prev => {
         const idx = prev.findIndex(m => m.__streamId === assistantPlaceholderId);
         if (idx >= 0) {
@@ -316,16 +326,36 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
   };
 
   const handleSaveSettings = () => {
-    localStorage.setItem("qwen_api_key", qwenKeyInput.trim());
-    localStorage.setItem("qwen_model", qwenModelInput.trim());
-    localStorage.setItem("qwen_base_url", qwenBaseUrlInput.trim());
-    localStorage.setItem("doubao_api_key", doubaoApiKeyInput.trim());
-    localStorage.setItem("doubao_embedding_ep", doubaoEmbeddingEpInput.trim());
+    const trimmedKey = qwenKeyInput.trim();
+    const trimmedModel = qwenModelInput.trim();
+    const trimmedBaseUrl = qwenBaseUrlInput.trim();
+
+    if (trimmedKey) safeStorage.setItem("qwen_api_key", trimmedKey);
+    else safeStorage.removeItem("qwen_api_key");
+
+    if (trimmedModel) safeStorage.setItem("qwen_model", trimmedModel);
+    else safeStorage.removeItem("qwen_model");
+
+    if (trimmedBaseUrl) safeStorage.setItem("qwen_base_url", trimmedBaseUrl);
+    else safeStorage.removeItem("qwen_base_url");
+
     setShowSettings(false);
-    
-    // 如果之前有关于未配置的提示，可以用一条新消息告知已更新
+
     const setMessages = activeTab === "game" ? setGameMessages : setRealMessages;
-    setMessages(prev => [...prev, { role: "system", content: "已更新魔搭与向量 API 配置，快问我问题试试吧！" }]);
+    setMessages(prev => [...prev, { role: "system", content: "已更新魔搭 ModelScope 配置，快问我问题试试吧！" }]);
+  };
+
+  const handleResetSettings = () => {
+    safeStorage.removeItem("qwen_api_key");
+    safeStorage.removeItem("qwen_model");
+    safeStorage.removeItem("qwen_base_url");
+    setQwenKeyInput("");
+    setQwenModelInput("");
+    setQwenBaseUrlInput("");
+    setShowSettings(false);
+
+    const setMessages = activeTab === "game" ? setGameMessages : setRealMessages;
+    setMessages(prev => [...prev, { role: "system", content: `已清除浏览器本地旧缓存，恢复默认配置（默认模型：${DEFAULT_MODELSCOPE_MODEL}）。` }]);
   };
 
   const currentMessages = activeTab === "game" ? gameMessages : realMessages;
@@ -409,7 +439,8 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
               />
             </>
           )}
-          {/* Header */}
+          {/* Header（TapTap 移动端先让出容器胶囊区） */}
+          <div className="taptap-capsule-spacer max-lg:block hidden" aria-hidden="true" />
           <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-900 to-indigo-900 border-b border-gray-700">
             <div className="flex items-center gap-2">
               <div className="bg-blue-500 p-1.5 rounded-full text-white">
@@ -468,10 +499,10 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
             <div className="absolute inset-0 top-[60px] bg-[#1a1c23]/95 backdrop-blur-sm z-10 p-5 flex flex-col font-sans overflow-y-auto scrollbar-thin">
               <div className="flex items-center gap-2 mb-4 text-blue-400">
                 <Key size={18} />
-                <h4 className="font-medium text-sm">配置大模型 (魔搭 & 向量)</h4>
+                <h4 className="font-medium text-sm">配置魔搭 ModelScope 大模型</h4>
               </div>
               <p className="text-[10px] text-gray-400 mb-4 leading-relaxed">
-                随机事件 AI 只需填写魔搭 API Key，模型和 Base URL 留空即可使用默认值。火山引擎仅用于现实知识库检索。配置只保存在本地浏览器。
+                大轩军师与随机事件 AI 共用魔搭社区推理接口。只需填写已完成邮箱验证的 ms- 令牌，模型和 Base URL 留空即可使用默认推荐值。若曾保存过旧版失效配置，可点“恢复默认”一键清理。
               </p>
               
               <div className="space-y-3 flex-1 text-left">
@@ -482,7 +513,7 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
                     type="password"
                     value={qwenKeyInput}
                     onChange={e => setQwenKeyInput(e.target.value)}
-                    placeholder="输入 ms-xxx API Key"
+                    placeholder="输入 ms-xxx API Key（留空使用项目默认）"
                     className="w-full bg-[#13141a] text-gray-200 text-xs rounded-lg py-2 px-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
                   />
                 </div>
@@ -493,54 +524,35 @@ export function AIAssistant({ gameContext, tutorialActive = false }: AIAssistant
                     type="text"
                     value={qwenModelInput}
                     onChange={e => setQwenModelInput(e.target.value)}
-                    placeholder="例如 Qwen/Qwen3.5-35B-A3B"
+                    placeholder={`默认 ${DEFAULT_MODELSCOPE_MODEL}`}
                     className="w-full bg-[#13141a] text-gray-200 text-xs rounded-lg py-2 px-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
                   />
                 </div>
                 {/* Qwen Base URL */}
                 <div>
-                  <label className="block text-[10px] text-gray-300 mb-1">魔搭 Base URL (可选)</label>
+                  <label className="block text-[10px] text-gray-300 mb-1">魔搭 Base URL（可选）</label>
                   <input 
                     type="text"
                     value={qwenBaseUrlInput}
                     onChange={e => setQwenBaseUrlInput(e.target.value)}
-                    placeholder="https://api-inference.modelscope.cn/v1"
-                    className="w-full bg-[#13141a] text-gray-200 text-xs rounded-lg py-2 px-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
-                  />
-                </div>
-                
-                <hr className="border-gray-700 my-2" />
-                
-                {/* Doubao Key */}
-                <div>
-                  <label className="block text-[10px] text-gray-300 mb-1">火山引擎 (豆包) API Key (用于向量)</label>
-                  <input 
-                    type="password"
-                    value={doubaoApiKeyInput}
-                    onChange={e => setDoubaoApiKeyInput(e.target.value)}
-                    placeholder="输入 ark-xxx API Key"
-                    className="w-full bg-[#13141a] text-gray-200 text-xs rounded-lg py-2 px-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
-                  />
-                </div>
-                {/* Doubao Embedding EP */}
-                <div>
-                  <label className="block text-[10px] text-gray-300 mb-1">火山引擎向量接入点 ID (EP-ID)</label>
-                  <input 
-                    type="text"
-                    value={doubaoEmbeddingEpInput}
-                    onChange={e => setDoubaoEmbeddingEpInput(e.target.value)}
-                    placeholder="输入 ep-2026xxx 向量推理端点"
+                    placeholder={DEFAULT_MODELSCOPE_BASE_URL}
                     className="w-full bg-[#13141a] text-gray-200 text-xs rounded-lg py-2 px-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
                   />
                 </div>
               </div>
               
-              <div className="mt-4 pt-2 flex gap-3">
+              <div className="mt-4 pt-2 flex gap-2.5">
                 <button 
                   onClick={() => setShowSettings(false)}
-                  className="flex-1 py-2 rounded-lg text-xs bg-gray-700 text-gray-200 hover:bg-gray-600 transition-colors"
+                  className="py-2 px-3 rounded-lg text-xs bg-gray-700 text-gray-200 hover:bg-gray-600 transition-colors"
                 >
                   取消
+                </button>
+                <button 
+                  onClick={handleResetSettings}
+                  className="py-2 px-3 rounded-lg text-xs border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-colors"
+                >
+                  恢复默认
                 </button>
                 <button 
                   onClick={handleSaveSettings}

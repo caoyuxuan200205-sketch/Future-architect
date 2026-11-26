@@ -1,3 +1,4 @@
+import { safeStorage } from "../../lib/safeStorage";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { voiceManager } from "../services/voiceManager";
 
@@ -35,7 +36,7 @@ const PORTRAIT_INTERACTION_HINT_KEY = "arch_sim_portrait_interaction_hint_seen_v
 
 function shouldShowPortraitInteractionHint(): boolean {
   try {
-    return localStorage.getItem(PORTRAIT_INTERACTION_HINT_KEY) !== "1";
+    return safeStorage.getItem(PORTRAIT_INTERACTION_HINT_KEY) !== "1";
   } catch {
     return true;
   }
@@ -82,7 +83,7 @@ export function PortraitClickLayer({
       if (showInteractionHint) {
         setShowInteractionHint(false);
         try {
-          localStorage.setItem(PORTRAIT_INTERACTION_HINT_KEY, "1");
+          safeStorage.setItem(PORTRAIT_INTERACTION_HINT_KEY, "1");
         } catch {
           // 本地存储不可用时仍正常完成当前点击互动。
         }

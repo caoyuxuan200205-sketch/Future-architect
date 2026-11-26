@@ -57,7 +57,12 @@ export function MobileGameShell({
 }: MobileGameShellProps) {
   return (
     <>
-      <header className="mobile-safe-top sticky top-0 z-40 flex items-center gap-3 border-b border-[#c9a84c]/15 bg-[#060b16]/92 px-4 pb-3 pt-3 shadow-[0_10px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl lg:hidden">
+      <header
+        className="sticky top-0 z-40 flex items-center gap-3 border-b border-[#c9a84c]/15 bg-[#060b16]/92 px-4 pb-3 shadow-[0_10px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl lg:hidden"
+        // TapTap 容器胶囊菜单画在 webview 内部右上角；taptap 构建启动时会把胶囊下缘写入 --taptap-top-inset，
+        // 网页构建该变量为 0，顶栏回到 0.75rem 内边距，行为不变。
+        style={{ paddingTop: "max(0.75rem, var(--taptap-top-inset, 0px), env(safe-area-inset-top))" }}
+      >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-[13px] font-semibold text-slate-100">{semesterLabel}</p>
