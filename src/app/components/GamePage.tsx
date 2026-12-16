@@ -7998,60 +7998,6 @@ export function GamePage() {
           <button type="button" onClick={() => { setLocalSaveFeedback(""); setLocalSaveSlots(readLocalSaveSlotSummaries()); setIsSettingsOpen(true); }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.025] py-2.5 text-[12px] text-slate-400 transition hover:border-[#c9a84c]/25 hover:text-[#dec678]">
             <FolderOpen size={14} />查看三个存档格
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              const demoStats: Stats = {
-                arch: 68, logic: 74, expression: 70, english: 72, structured: 73,
-                stress: 65, network: 58, money: 45, selfDoubt: 24, ageAnxiety: 28,
-                mentorFavorability: 58, dataSense: 56, visualTaste: 66, writingDepth: 54,
-                codeBasic: 42, commercial: 52, industryResearch: 50, negotiation: 48,
-                leadership: 48, empathy: 58, execution: 62, fastLearning: 60,
-                alignment: 55, reputation: 52, health: 74, riskTolerance: 55,
-                aestheticTheory: 60, infoChannels: 55, thesisScore: 66,
-              };
-              const snap: AutumnStatsSnapshot = {
-                ...(demoStats as unknown as AutumnStatsSnapshot),
-                thesisScore: demoStats.thesisScore ?? 66,
-              };
-              setCharacter({
-                name: playerNameInput.trim() || "秋招体验生",
-                undergradTier: 4,
-                undergradSchool: "东南大学",
-                masterTier: 4,
-                masterSchool: "东南大学",
-                isOverseas: false,
-              });
-              setIsAutumnSandbox(true);
-              setSelectedOfferId(null);
-              setEnding(null);
-              setStats(demoStats);
-              setInitialStats(demoStats);
-              setSemester(5);
-              setRound(4);
-              setAutumnCompleted(false);
-              setAutumnPassedIds(null);
-              setAutumnPoolReveals([]);
-              setAutumnRevealDone(false);
-              setReceivedOffers(null);
-              const initialAutumn = createInitialAutumnState(snap);
-              tracker.startGame();
-              tracker.track(
-                "autumn_enter",
-                {
-                  is_sandbox: true,
-                  internship_count: 0,
-                  referral_tokens: initialAutumn.referralTokens,
-                },
-                { phase: "autumn_recruit", statsSnapshot: snap as unknown as Record<string, unknown> }
-              );
-              setAutumnState(initialAutumn);
-              setPhase("autumn_recruit");
-            }}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 py-2.5 text-[12px] font-medium text-[#e8cf86] transition hover:border-[#c9a84c]/60 hover:bg-[#c9a84c]/18"
-          >
-            <BriefcaseBusiness size={14} />直接体验 · 研三秋招日程（4周沙盒）
-          </button>
           <ResourcePreloadStatus />
           <div className="mt-3 flex flex-col items-center gap-1 text-[11px]" style={{ color: "rgba(180,200,240,0.3)" }}>
              <p>手机与电脑端均可体验；存储可用时，游戏进度会自动保存在本机。</p>
