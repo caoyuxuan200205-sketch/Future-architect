@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "local_project_id": "2b065811-274b-4921-88c7-71c27b4ee87a",
+  "game_id": "01a27e64-f0a9-7945-834b-28a7e413dbba",
+  "template": null,
+  "build": {
+    "package_manager": "pnpm@10.33.4",
+    "script": "build",
+    "output_dir": "dist",
+    "entry": "index.html"
+  },
+  "resource": "https://zaohua.qq.com/mcp-servers/vag-web/mcp",
+  "support_pc": true,
+  "support_mobile": true,
+  "recommended_capabilities": [
+    "storage"
+  ]
+}

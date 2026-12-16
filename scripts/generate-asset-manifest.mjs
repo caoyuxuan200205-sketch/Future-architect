@@ -44,5 +44,11 @@ const manifest = {
   groups: { visuals, audio },
 };
 
-fs.writeFileSync(outputPath, `${JSON.stringify(manifest)}\n`);
-console.log(`Generated asset manifest ${digest}: ${visuals.length} visuals, ${audio.length} audio files.`);
+const contents = `${JSON.stringify(manifest)}\n`;
+// 内容未变时不重写，避免文件被编辑器/预览进程占用时构建失败。
+if (fs.existsSync(outputPath) && fs.readFileSync(outputPath, "utf8") === contents) {
+  console.log(`Asset manifest unchanged ${digest}: ${visuals.length} visuals, ${audio.length} audio files.`);
+} else {
+  fs.writeFileSync(outputPath, contents);
+  console.log(`Generated asset manifest ${digest}: ${visuals.length} visuals, ${audio.length} audio files.`);
+}

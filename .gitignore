@@ -153,3 +153,8 @@ draft_*_folder/
 taptap-upload/
 work_artifact/
 
+dist/
+.game-builder/state/
+.game-builder/covers/
+.game-builder/artifacts/
+.game-builder/reference/

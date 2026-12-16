@@ -1,6 +1,7 @@
 import React, { Component, lazy, Suspense, type ReactNode } from "react";
 import { pickLoadingQuip } from "./loadingQuips";
 import { StorageNotice } from "./components/StorageNotice";
+import { notifyZaohuaLoaded } from "./services/zaohuaPlatform";
 
 const GamePage = lazy(() => import("./components/GamePage").then((module) => ({ default: module.GamePage })));
 
@@ -100,11 +101,20 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 }
 
+/** 与 GamePage 同处 Suspense 内，游戏模块真正渲染后才上报加载完成。 */
+function PlatformLoadedSignal() {
+  React.useEffect(() => {
+    notifyZaohuaLoaded();
+  }, []);
+  return null;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <StorageNotice />
       <Suspense fallback={<GameLoadingScreen />}>
+        <PlatformLoadedSignal />
         <GamePage />
       </Suspense>
     </ErrorBoundary>

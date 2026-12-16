@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "prebuild": "node scripts/generate-asset-manifest.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/copy-landing.mjs",
     "prebuild:taptap": "node scripts/generate-asset-manifest.mjs --taptap",
     "build:taptap": "vite build --mode taptap",
     "assets:manifest": "node scripts/generate-asset-manifest.mjs",
@@ -21,7 +21,8 @@
     "html-to-image": "^1.11.13",
     "lucide-react": "0.487.0",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "zaohua-platform-sdk": "file:./vendor/zaohua-platform-sdk"
   },
   "devDependencies": {
     "@babel/parser": "7.29.0",

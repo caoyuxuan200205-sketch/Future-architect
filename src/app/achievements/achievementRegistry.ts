@@ -415,6 +415,28 @@ export const ACHIEVEMENTS: Achievement[] = [
 
   // ── 3. 师门风云 · 学术渡劫线 ──
   {
+    id: "career_game_dreamer",
+    title: "技术宅拯救世界",
+    category: "career",
+    tier: "gold",
+    iconEmoji: "🎮",
+    tag: "虚拟造梦",
+    description: "谁说建筑生只能画施工图？你带着轴线、框景与空间叙事杀进游戏行业，在数字世界里造出了一座永不塌房的城。",
+    hint: "线索：拿到任意游戏公司正式 Offer 并达成「虚拟世界造梦师」结局。",
+    check: (ctx) => ctx.ending?.id === "game_designer",
+  },
+  {
+    id: "career_daxuan_insider",
+    title: "打破第四面墙",
+    category: "career",
+    tier: "diamond",
+    iconEmoji: "✨",
+    tag: "隐藏彩蛋",
+    description: "你在《我是一个“建”人》里成功拿到了「大轩科技」的 Offer——欢迎入职本作开发工作室，下一代版本需求池已经发你飞书了！",
+    hint: "线索：在秋招中斩获并选择「大轩科技」正式 Offer。",
+    check: (ctx) => ctx.selectedOfferId === "daxuan_tech",
+  },
+  {
     id: "acad_blackmail_medal",
     title: "教研室至高核威慑密码",
     category: "academic",

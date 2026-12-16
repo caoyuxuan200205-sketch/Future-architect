@@ -350,7 +350,7 @@ class AssetPreloader {
   }
 
   private reportManifestError(error: unknown): void {
-    console.error("[AssetPreloader] 无法加载资源清单：", error);
+    console.warn("[AssetPreloader] 无法加载资源清单：", error);
     this.manifestPromise = null;
     this.updateState({ status: "error", message: "资源清单加载失败，稍后可重试" });
   }

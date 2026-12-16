@@ -1,3 +1,15 @@
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';
+
+/* 造化平台生命周期：暂停时真正冻结动画与输入，恢复时自动解除。 */
+.platform-paused *,
+.platform-paused *::before,
+.platform-paused *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+.platform-paused #root {
+  pointer-events: none;
+}

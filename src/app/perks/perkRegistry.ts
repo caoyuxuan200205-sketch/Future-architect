@@ -163,6 +163,20 @@ export const PERKS: Perk[] = [
     ],
   },
   {
+    id: "level_architect",
+    name: "关卡建筑师",
+    desc: "空间动线 × 审美品味 × 逻辑闭环——天生懂得用白盒空间操纵玩家的情绪与脚步",
+    icon: "🎮",
+    priority: 92,
+    condition: (s) => s.arch >= 62 && s.visualTaste >= 65 && s.logic >= 60,
+    buffs: [
+      { category: "游戏公司", bonus: 8 },
+      { companyId: "mihoyo", bonus: 4 },
+      { companyId: "hypergryph", bonus: 4 },
+      { companyId: "daxuan_tech", bonus: 6 },
+    ],
+  },
+  {
     id: "resilient_survivor",
     name: "转型兜底",
     desc: "心理三件套全绿（低怀疑、低焦虑、高抗压）——任何结局都更可能走好分支",

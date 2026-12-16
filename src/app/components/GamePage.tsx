@@ -17,6 +17,10 @@ import { AchievementSidebarTab } from "./AchievementSidebarTab";
 import { BadgeWallShowcase } from "./BadgeWallShowcase";
 import { AchievementToast } from "./AchievementToast";
 import { AudioMuteButton } from "./AudioMuteButton";
+import { AutumnRecruitStage } from "./AutumnRecruitStage";
+import { AutumnRevealSequence } from "./AutumnRevealSequence";
+import { createInitialAutumnState, getFinalPassedScoreMap, resolveFinalPoolOutcomes } from "../autumn/autumnEngine";
+import type { AutumnCompanyInfo, AutumnPoolRevealItem, AutumnRecruitState, AutumnStatsSnapshot } from "../autumn/autumnTypes";
 import { audioSettings } from "../services/audioSettings";
 import { getTapTapRewardedReroll, HAS_TAPTAP_AD_UNIT_ID, IS_TAPTAP_BUILD, TAPTAP_AD_READY_AT } from "../services/rewardedReroll";
 import { fictionalizeTapTapData } from "../services/taptapDisplay";
@@ -1150,67 +1154,75 @@ const CAMPUS_EVENTS: CampusEvent[] = [
 
 const COMPANIES: Company[] = [
   // 互联网大厂
-  { id: "tencent", name: "腾讯", category: "互联网大厂", thresholds: { logic: 75, expression: 70, structured: 70 }, description: "微信与王者荣耀背后的帝国" },
-  { id: "bytedance", name: "字节跳动", category: "互联网大厂", thresholds: { logic: 77, expression: 73, structured: 70 }, description: "All in，大力出奇迹" },
-  { id: "alibaba", name: "阿里巴巴", category: "互联网大厂", thresholds: { logic: 75, expression: 70, structured: 73 }, description: "让天下没有难做的生意" },
-  { id: "jd", name: "京东", category: "互联网大厂", thresholds: { logic: 73, expression: 67, structured: 67 }, description: "正品低价，用户至上" },
-  { id: "baidu", name: "百度", category: "互联网大厂", thresholds: { logic: 73, expression: 67, structured: 65 }, description: "AI时代的搜索引擎" },
-  { id: "kuaishou", name: "快手", category: "互联网大厂", thresholds: { logic: 70, expression: 65, structured: 65 }, description: "记录世界，记录你" },
-  { id: "meituan", name: "美团", category: "互联网大厂", thresholds: { logic: 75, expression: 68, structured: 72 }, description: "帮大家吃得更好，生活更好" },
-  { id: "pdd", name: "拼多多", category: "互联网大厂", thresholds: { logic: 76, expression: 68, structured: 73 }, description: "多实惠，多乐趣" },
-  { id: "antgroup", name: "蚂蚁集团", category: "互联网大厂", thresholds: { logic: 78, expression: 72, structured: 75 }, description: "让信用等于财富" },
+  { id: "tencent", name: "腾讯", category: "互联网大厂", thresholds: { logic: 75, expression: 70, structured: 70 }, description: "有鹅选鹅，校招群永恒不变的第一定律" },
+  { id: "bytedance", name: "字节跳动", category: "互联网大厂", thresholds: { logic: 77, expression: 73, structured: 70 }, description: "字节和心脏，总得有一个先跳动" },
+  { id: "alibaba", name: "阿里巴巴", category: "互联网大厂", thresholds: { logic: 75, expression: 70, structured: 73 }, description: "先取个花名，再聊聊抓手、赋能与底层闭环" },
+  { id: "jd", name: "京东", category: "互联网大厂", thresholds: { logic: 73, expression: 67, structured: 67 }, description: "大家都是兄弟，干就完了，物流比你回消息还快" },
+  { id: "baidu", name: "百度", category: "互联网大厂", thresholds: { logic: 73, expression: 67, structured: 65 }, description: "西二旗老牌黄埔军校，All in AI 十年如一日" },
+  { id: "kuaishou", name: "快手", category: "互联网大厂", thresholds: { logic: 70, expression: 65, structured: 65 }, description: "老铁双击 666，西二旗隐形发钱小能手" },
+  { id: "meituan", name: "美团", category: "互联网大厂", thresholds: { logic: 75, expression: 68, structured: 72 }, description: "面经里全是“如何估算北京一天卖多少份外卖”" },
+  { id: "pdd", name: "拼多多", category: "互联网大厂", thresholds: { logic: 76, expression: 68, structured: 73 }, description: "给得实在太多了，但头发和作息请自行保重" },
+  { id: "antgroup", name: "蚂蚁集团", category: "互联网大厂", thresholds: { logic: 78, expression: 72, structured: 75 }, description: "西湖边发高薪，唯一悬念是什么时候敲钟" },
   // 外企科技
-  { id: "google", name: "Google", category: "外企科技", thresholds: { english: 83, logic: 80, structured: 75, expression: 73 }, description: "Don't be evil" },
-  { id: "microsoft", name: "Microsoft", category: "外企科技", thresholds: { english: 80, logic: 77, structured: 75, expression: 70 }, description: "Empowering every person" },
-  { id: "amazon", name: "Amazon", category: "外企科技", thresholds: { english: 80, logic: 75, structured: 73, expression: 70 }, description: "Day 1永远是第一天" },
-  { id: "meta", name: "Meta", category: "外企科技", thresholds: { english: 81, logic: 77, structured: 73, expression: 73 }, description: "连接全世界" },
-  { id: "apple", name: "Apple", category: "外企科技", thresholds: { english: 83, logic: 77, structured: 75, expression: 75 }, description: "Think different" },
+  { id: "google", name: "Google", category: "外企科技", thresholds: { english: 83, logic: 80, structured: 75, expression: 73 }, description: "神仙 WLB 与无限零食，前提是能杀出八轮英文面" },
+  { id: "microsoft", name: "Microsoft", category: "外企科技", thresholds: { english: 80, logic: 77, structured: 75, expression: 70 }, description: "养老圣地天花板，4 点半下班还能赶上晚高峰前" },
+  { id: "amazon", name: "Amazon", category: "外企科技", thresholds: { english: 80, logic: 75, structured: 73, expression: 70 }, description: "先背熟 16 条军规，入职后写 6 页文档替代 PPT" },
+  { id: "meta", name: "Meta", category: "外企科技", thresholds: { english: 81, logic: 77, structured: 73, expression: 73 }, description: "硅谷高薪卷王，开奖数字能让你瞬间原谅一切" },
+  { id: "apple", name: "Apple", category: "外企科技", thresholds: { english: 83, logic: 77, structured: 75, expression: 75 }, description: "建筑生终极白月光，连保密协议都透着极简美学" },
   // 咨询公司
-  { id: "mckinsey", name: "McKinsey", category: "咨询公司", thresholds: { logic: 83, structured: 83, expression: 77, english: 73 }, description: "顶级战略咨询，建筑生的另一条路" },
-  { id: "bcg", name: "BCG", category: "咨询公司", thresholds: { logic: 81, structured: 81, expression: 77, english: 70 }, description: "波士顿矩阵的发明者" },
-  { id: "bain", name: "Bain", category: "咨询公司", thresholds: { logic: 80, structured: 80, expression: 75, english: 67 }, description: "Results, not reports" },
-  { id: "deloitte", name: "Deloitte", category: "咨询公司", thresholds: { logic: 78, structured: 77, expression: 72, english: 68 }, description: "以卓越成就不凡" },
+  { id: "mckinsey", name: "McKinsey", category: "咨询公司", thresholds: { logic: 83, structured: 83, expression: 77, english: 73 }, description: "开口就是 MECE，PPT 配色比你画的分析图还讲究" },
+  { id: "bcg", name: "BCG", category: "咨询公司", thresholds: { logic: 81, structured: 81, expression: 77, english: 70 }, description: "万事皆可画四象限，出差五星级酒店积分拿到手软" },
+  { id: "bain", name: "Bain", category: "咨询公司", thresholds: { logic: 80, structured: 80, expression: 75, english: 67 }, description: "MBB 里最重团队氛围的，面完 Case 顺便聊人生" },
+  { id: "deloitte", name: "Deloitte", category: "咨询公司", thresholds: { logic: 78, structured: 77, expression: 72, english: 68 }, description: "四大里的咨询急先锋，西装革履穿梭陆家嘴" },
   // 车企
-  { id: "tesla", name: "Tesla", category: "车企", thresholds: { logic: 78, english: 75, structured: 70 }, description: "加速世界向可持续能源的转变" },
-  { id: "nio", name: "蔚来", category: "车企", thresholds: { logic: 75, expression: 70, structured: 70 }, description: "Blue Sky Coming" },
-  { id: "li", name: "理想", category: "车企", thresholds: { logic: 78, structured: 75, expression: 65 }, description: "创造移动的家" },
-  { id: "xpeng", name: "小鹏", category: "车企", thresholds: { logic: 75, structured: 75 }, description: "未来出行探索者" },
-  { id: "byd", name: "比亚迪", category: "车企", thresholds: { logic: 70, structured: 75 }, description: "Build Your Dreams" },
+  { id: "tesla", name: "Tesla", category: "车企", thresholds: { logic: 78, english: 75, structured: 70 }, description: "第一性原理拉满，节奏快到像踩了电门不松脚" },
+  { id: "nio", name: "蔚来", category: "车企", thresholds: { logic: 75, expression: 70, structured: 70 }, description: "卖的不是车是生活方式，牛屋氛围建筑生秒懂" },
+  { id: "li", name: "理想", category: "车企", thresholds: { logic: 78, structured: 75, expression: 65 }, description: "冰箱彩电大沙发，把住宅户型搬进四个轮子里" },
+  { id: "xpeng", name: "小鹏", category: "车企", thresholds: { logic: 75, structured: 75 }, description: "理工男浪漫智驾派，聊完产品顺便聊激光雷达" },
+  { id: "byd", name: "比亚迪", category: "车企", thresholds: { logic: 70, structured: 75 }, description: "迪王秋招海纳百川，新能源时代的巨无霸航母" },
   // 投行
-  { id: "cicc", name: "中金公司", category: "投行", thresholds: { logic: 85, structured: 80, english: 75 }, description: "植根中国，融通世界" },
-  { id: "citic", name: "中信证券", category: "投行", thresholds: { logic: 82, structured: 78, english: 70 }, description: "中国领先的投资银行" },
-  { id: "goldman", name: "Goldman Sachs", category: "投行", thresholds: { logic: 88, structured: 85, english: 85 }, description: "The gold standard" },
-  { id: "morgan", name: "Morgan Stanley", category: "投行", thresholds: { logic: 86, structured: 83, english: 82 }, description: "Doing first-class business" },
+  { id: "cicc", name: "中金公司", category: "投行", thresholds: { logic: 85, structured: 80, english: 75 }, description: "国贸三期西装战神，招股书比毕业论文还厚十倍" },
+  { id: "citic", name: "中信证券", category: "投行", thresholds: { logic: 82, structured: 78, english: 70 }, description: "券商一哥，亮马桥的深夜灯光从不缺席" },
+  { id: "goldman", name: "Goldman Sachs", category: "投行", thresholds: { logic: 88, structured: 85, english: 85 }, description: "华尔街高盛光环，Offer 发出来朋友圈能赞爆" },
+  { id: "morgan", name: "Morgan Stanley", category: "投行", thresholds: { logic: 86, structured: 83, english: 82 }, description: "大摩精英圈入场券，熬的夜全都折算成年终奖" },
   // 中厂
-  { id: "netease", name: "网易", category: "中厂", thresholds: { logic: 63, expression: 57, structured: 57 }, description: "有态度的互联网公司" },
-  { id: "beike", name: "贝壳找房", category: "中厂", thresholds: { logic: 62, expression: 58, structured: 60 }, description: "有尊严的服务者，更美好的居住" },
-  { id: "iflytek", name: "科大讯飞", category: "中厂", thresholds: { logic: 66, expression: 60, structured: 63 }, description: "让机器能听会说，能理解会思考" },
-  { id: "xiaohongshu", name: "小红书", category: "中厂", thresholds: { logic: 65, expression: 63, structured: 60 }, description: "你的生活指南" },
-  { id: "bilibili", name: "哔哩哔哩", category: "中厂", thresholds: { logic: 63, expression: 60, structured: 57 }, description: "你感兴趣的视频都在B站" },
-  { id: "dewu", name: "得物", category: "中厂", thresholds: { logic: 60, expression: 57, structured: 55 }, description: "年轻人的潮流社区" },
-  { id: "ctrip", name: "携程", category: "中厂", thresholds: { logic: 61, expression: 55, structured: 57 }, description: "说走就走的旅行" },
-  { id: "didi", name: "滴滴", category: "中厂", thresholds: { logic: 63, expression: 55, structured: 60 }, description: "美好出行" },
-  { id: "iqiyi", name: "爱奇艺", category: "中厂", thresholds: { logic: 60, expression: 60, structured: 55 }, description: "悦享品质" },
+  { id: "netease", name: "网易", category: "中厂", thresholds: { logic: 63, expression: 57, structured: 57 }, description: "传说中的猪厂食堂，吃得比建筑学院好太多" },
+  { id: "beike", name: "贝壳找房", category: "中厂", thresholds: { logic: 62, expression: 58, structured: 60 }, description: "建筑生转行天然对口，从画户型图到卖户型图" },
+  { id: "iflytek", name: "科大讯飞", category: "中厂", thresholds: { logic: 66, expression: 60, structured: 63 }, description: "合肥科技扛把子，语音和大模型两手抓" },
+  { id: "xiaohongshu", name: "小红书", category: "中厂", thresholds: { logic: 65, expression: 63, structured: 60 }, description: "家人们谁懂啊，新天地工位审美直接拉满" },
+  { id: "bilibili", name: "哔哩哔哩", category: "中厂", thresholds: { logic: 63, expression: 60, structured: 57 }, description: "上班合理摸鱼刷二创，杨浦二次元快乐老家" },
+  { id: "dewu", name: "得物", category: "中厂", thresholds: { logic: 60, expression: 57, structured: 55 }, description: "全员潮流穿搭，进门先鉴一波球鞋和审美品味" },
+  { id: "ctrip", name: "携程", category: "中厂", thresholds: { logic: 61, expression: 55, structured: 57 }, description: "混合办公先驱，周三周五在家穿睡衣开会真香" },
+  { id: "didi", name: "滴滴", category: "中厂", thresholds: { logic: 63, expression: 55, structured: 60 }, description: "后厂村打车大户，下班顺手报销一路绿灯" },
+  { id: "iqiyi", name: "爱奇艺", category: "中厂", thresholds: { logic: 60, expression: 60, structured: 55 }, description: "追剧党圆梦基地，开会都在聊下一部爆款剧" },
   // 小厂
-  { id: "keep", name: "Keep", category: "小厂", thresholds: { logic: 47, expression: 45, structured: 43 }, description: "自律给我自由" },
-  { id: "soul", name: "Soul", category: "小厂", thresholds: { logic: 45, expression: 47, structured: 43 }, description: "灵魂社交" },
-  { id: "boss", name: "Boss直聘", category: "小厂", thresholds: { logic: 47, expression: 45, structured: 43 }, description: "求职招聘的求职招聘平台" },
-  { id: "moji", name: "墨迹天气", category: "小厂", thresholds: { logic: 43, expression: 43, structured: 40 }, description: "最懂你的天气应用" },
-  { id: "fanka", name: "翻咔", category: "小厂", thresholds: { logic: 43, expression: 47, structured: 40 }, description: "高颜值社交" },
-  { id: "mixue", name: "蜜雪冰城", category: "小厂", thresholds: { logic: 45, expression: 50, structured: 43 }, description: "你爱我，我爱你" },
-  { id: "chayan", name: "茶颜悦色", category: "小厂", thresholds: { logic: 43, expression: 50, structured: 40 }, description: "中式茶饮" },
-  { id: "zuoyebang", name: "作业帮", category: "小厂", thresholds: { logic: 47, expression: 43, structured: 45 }, description: "让学习更简单" },
-  { id: "yuanfudao", name: "猿辅导", category: "小厂", thresholds: { logic: 47, expression: 43, structured: 45 }, description: "在线教育科技领先者" },
+  { id: "keep", name: "Keep", category: "小厂", thresholds: { logic: 47, expression: 45, structured: 43 }, description: "工位自带瑜伽垫，同事体脂率卷过 KPI" },
+  { id: "soul", name: "Soul", category: "小厂", thresholds: { logic: 45, expression: 47, structured: 43 }, description: "专门研究年轻人半夜两点为什么睡不着" },
+  { id: "boss", name: "Boss直聘", category: "小厂", thresholds: { logic: 47, expression: 45, structured: 43 }, description: "打不过就加入，亲自去管那些已读不回的 HR" },
+  { id: "moji", name: "墨迹天气", category: "小厂", thresholds: { logic: 43, expression: 43, structured: 40 }, description: "老牌佛系小而美，唯一烦恼是明天到底下不下雨" },
+  { id: "fanka", name: "翻咔", category: "小厂", thresholds: { logic: 43, expression: 47, structured: 40 }, description: "垂直社区氛围拉满，扁平团队没有大厂官僚味" },
+  { id: "mixue", name: "蜜雪冰城", category: "小厂", thresholds: { logic: 45, expression: 50, structured: 43 }, description: "你爱我我爱你，下沉市场商业逻辑比大厂还硬核" },
+  { id: "chayan", name: "茶颜悦色", category: "小厂", thresholds: { logic: 43, expression: 50, structured: 40 }, description: "长沙排长队顶流，入职先实现幽兰拿铁自由" },
+  { id: "zuoyebang", name: "作业帮", category: "小厂", thresholds: { logic: 47, expression: 43, structured: 45 }, description: "从拍题到学习硬件，节奏紧实成长飞快" },
+  { id: "yuanfudao", name: "猿辅导", category: "小厂", thresholds: { logic: 47, expression: 43, structured: 45 }, description: "教育科技老牌卷王，福利和咖啡机从不含糊" },
   // 传统路径
-  { id: "cadg", name: "中国建筑设计研究院", category: "传统路径", thresholds: { arch: 70 }, description: "建筑行业的国家队" },
-  { id: "ecadi", name: "华东建筑设计研究院", category: "传统路径", thresholds: { arch: 67 }, description: "上海的建筑设计名片" },
-  { id: "vanke", name: "万科", category: "传统路径", thresholds: { arch: 63, network: 50 }, description: "住宅开发商的白月光" },
-  { id: "longfor", name: "龙湖", category: "传统路径", thresholds: { arch: 60, network: 47 }, description: "空间即服务" },
-  { id: "seu_design", name: "东南大学建筑设计研究院", category: "传统路径", thresholds: { arch: 65 }, description: "学院派建筑高地" },
-  { id: "gad", name: IS_TAPTAP_BUILD ? "稿得建筑" : "gad", category: "传统路径", thresholds: { arch: 63 }, description: "高品质商业建筑设计" },
-  { id: "cushman", name: "戴德梁行", category: "传统路径", thresholds: { arch: 55, english: 60, network: 45 }, description: "全球领先的房地产服务商" },
-  { id: "cbre", name: "世邦魏理仕", category: "传统路径", thresholds: { arch: 57, english: 62, network: 47 }, description: "全球商业地产服务与投资管理平台" },
-  { id: "jll", name: "仲量联行", category: "传统路径", thresholds: { arch: 56, english: 63, network: 47 }, description: "塑造房地产的美好未来" },
+  { id: "cadg", name: "中国建筑设计研究院", category: "传统路径", thresholds: { arch: 70 }, description: "建筑界国家队，画的都是能上教科书的大国地标" },
+  { id: "ecadi", name: "华东建筑设计研究院", category: "传统路径", thresholds: { arch: 67 }, description: "沪上老牌设计院，外滩天际线里藏着半个青春" },
+  { id: "vanke", name: "万科", category: "传统路径", thresholds: { arch: 63, network: 50 }, description: "昔日地产白月光，如今活下去比什么都重要" },
+  { id: "longfor", name: "龙湖", category: "传统路径", thresholds: { arch: 60, network: 47 }, description: "仕官生光环犹在，天街商业空间值得细品" },
+  { id: "seu_design", name: "东南大学建筑设计研究院", category: "传统路径", thresholds: { arch: 65 }, description: "中大院自家后花园，离导师只有两百米的安全感" },
+  { id: "gad", name: IS_TAPTAP_BUILD ? "稿得建筑" : "gad", category: "传统路径", thresholds: { arch: 63 }, description: "建筑生审美执念，方案图好看得像艺术画册" },
+  { id: "cushman", name: "戴德梁行", category: "传统路径", thresholds: { arch: 55, english: 60, network: 45 }, description: "五大行体面退路，告别通宵画图改穿西装看写字楼" },
+  { id: "cbre", name: "世邦魏理仕", category: "传统路径", thresholds: { arch: 57, english: 62, network: 47 }, description: "商业地产老牌外企，英文邮件写得比 CAD 还溜" },
+  { id: "jll", name: "仲量联行", category: "传统路径", thresholds: { arch: 56, english: 63, network: 47 }, description: "外企商办体面代表，终于不用凌晨三点改立面了" },
+  // 游戏公司
+  { id: "mihoyo", name: IS_TAPTAP_BUILD ? "米哈游艺" : "米哈游", category: "游戏公司", thresholds: { arch: 65, visualTaste: 74, logic: 72 }, description: "技术宅拯救世界，漕河泾发年终奖时全网羡慕" },
+  { id: "netease_game", name: IS_TAPTAP_BUILD ? "猪厂互娱" : "网易游戏", category: "游戏公司", thresholds: { logic: 72, structured: 68, writingDepth: 64 }, description: "互娱和雷火双雄并立，吃着猪厂食堂造大世界" },
+  { id: "lilith", name: IS_TAPTAP_BUILD ? "莉莉丝互动" : "莉莉丝", category: "游戏公司", thresholds: { logic: 70, commercial: 66, empathy: 65 }, description: "上海四小龙出海王者，不卷考勤只卷好玩程度" },
+  { id: "hypergryph", name: IS_TAPTAP_BUILD ? "鹰翼网络" : "鹰角网络", category: "游戏公司", thresholds: { aestheticTheory: 72, visualTaste: 74, writingDepth: 68 }, description: "买音乐送游戏的音角，连 UI 字体都让建筑生心动" },
+  { id: "papergames", name: IS_TAPTAP_BUILD ? "折纸工坊" : "叠纸游戏", category: "游戏公司", thresholds: { empathy: 72, visualTaste: 72, writingDepth: 66 }, description: "把 3D 暖暖和乙游卷到极致，情绪价值拿捏死死的" },
+  { id: "kuro", name: IS_TAPTAP_BUILD ? "库洛互动" : "库洛游戏", category: "游戏公司", thresholds: { arch: 62, logic: 66, execution: 66 }, description: "广州动作二游黑马，老板听劝到连夜改版本" },
+  { id: "daxuan_tech", name: "大轩科技", category: "游戏公司", thresholds: { arch: 66, visualTaste: 72, logic: 70, writingDepth: 68 }, description: "恭喜触发制作组彩蛋！入职即领下版本需求池飞书文档" },
 ];
 
 // ================================================================
@@ -1273,6 +1285,14 @@ const ENDINGS: Ending[] = [
     description: "你最终加入了造车新势力。在这里，你不再设计静止的建筑，而是定义移动的智能空间。面试官说：'我们需要懂空间、懂用户、更懂体验的人，而你正好就是。'\n\n坐在试驾车里，看着中控屏上你参与定义的交互逻辑，你突然觉得，这不就是一个微缩的、高密度的、会跑的'建筑'吗？你并没有离开设计，你只是换了一个更快的载体。",
     color: "#00b8d4",
     condition: (s) => s.logic >= 75 && s.structured >= 70 && (s.expression >= 65 || s.english >= 70),
+  },
+  {
+    id: "game_designer",
+    title: "虚拟世界造梦师",
+    subtitle: "在数字世界里，造一座永不塌房的城",
+    description: "你最终走进了游戏公司。入职第一周，主策把一张开放世界主城的白盒草图甩到你桌上：'这里玩家老是迷路，而且进城那一刻缺一点震撼感。'\n\n你下意识拿出了在建筑学院用了六年的东西——轴线收束、框景、高差暗示、视线引导，还有古建筑史里读过的屋檐比例。三个月后版本上线，你在直播间里看见几万名玩家穿过你设计的城门，弹幕刷满'这段空间转折起鸡皮疙瘩了'。\n\n你突然笑了。现实里的甲方总在砍预算、改立面、催着出施工图；而在这里，你画下的每一道光影和台阶，都会被成百上千万人在深夜里真实地走过。建筑师的浪漫，原来不一定要落在钢筋混凝土里。",
+    color: "#a855f7",
+    condition: (s) => s.arch >= 62 && (s.visualTaste ?? 0) >= 68 && s.logic >= 62,
   },
   {
     id: "investment_banker",
@@ -1517,6 +1537,9 @@ function calculateEndingWithOffer(stats: Stats, selectedOfferId: string | null):
   } else if (level === "车企") {
     const e = ENDINGS.find((x) => x.id === "automotive_pm");
     if (e) return e;
+  } else if (level === "游戏") {
+    const e = ENDINGS.find((x) => x.id === "game_designer");
+    if (e) return e;
   } else if (level === "大厂") {
     const e = ENDINGS.find((x) => x.id === "bigtech_pm");
     if (e) return e;
@@ -1637,7 +1660,7 @@ function checkQualifiedCompanies(
 // 公司 offer 元信息（薪资与福利，仅用于展示）
 const COMPANY_OFFER_META: Record<
   string,
-  { salary: string; perks: string; level: "大厂" | "中厂" | "小厂" | "外企" | "咨询" | "传统" | "车企" | "投行" }
+  { salary: string; perks: string; level: "大厂" | "中厂" | "小厂" | "外企" | "咨询" | "传统" | "车企" | "投行" | "游戏" }
 > = {
   tencent: { salary: "25k·14（月）", perks: "六险一金 · 年终奖金 · 导师制", level: "大厂" },
   bytedance: { salary: "28k·15（月）", perks: "三餐免费 · 股票激励 · 弹性办公", level: "大厂" },
@@ -1706,6 +1729,15 @@ const COMPANY_OFFER_META: Record<
   chayan: { salary: "15k·13（月）", perks: "中式文化 · 创意设计 · 品牌感强", level: "小厂" },
   zuoyebang: { salary: "17k·14（月）", perks: "教育赛道 · 技术成长 · 远程灵活", level: "小厂" },
   yuanfudao: { salary: "17k·14（月）", perks: "在线教育 · 学习氛围 · 成长空间", level: "小厂" },
+
+  // 游戏公司
+  mihoyo: { salary: "28k·16（月）", perks: "高额年终 · 免费三餐 · 顶配福利", level: "游戏" },
+  netease_game: { salary: "25k·16（月）", perks: "猪厂食堂 · 互娱雷火 · 成熟培养", level: "游戏" },
+  lilith: { salary: "26k·15（月）", perks: "出海高奖金 · 扁平氛围 · 弹性办公", level: "游戏" },
+  hypergryph: { salary: "24k·15（月）", perks: "工业美学 · 咖啡自由 · 极客文化", level: "游戏" },
+  papergames: { salary: "23k·15（月）", perks: "3D审美标杆 · 弹性打卡 · 暖心团队", level: "游戏" },
+  kuro: { salary: "22k·15（月）", perks: "动作演出 · 开放世界 · 快速成长", level: "游戏" },
+  daxuan_tech: { salary: "26k·16（月）", perks: "AI互动叙事 · 创意自由 · 工作室分红", level: "游戏" },
 };
 
 const SCORE_OFFERS: ScoreOffer[] = COMPANIES.flatMap((company) => {
@@ -1737,6 +1769,7 @@ function getOfferRouteId(offerId: string | null): string | null {
   if (level === "咨询") return "consulting";
   if (level === "投行") return "investment_banking";
   if (level === "车企") return "automotive";
+  if (level === "游戏") return "game";
   if (level === "传统") return "architecture";
   return null;
 }
@@ -1796,6 +1829,13 @@ const COMPANY_LOGOS: Record<string, string> = {
   meituan: "./assets/visuals/companies/meituan.webp",
   pdd: "./assets/visuals/companies/pdd.webp",
   antgroup: "./assets/visuals/companies/antgroup.webp",
+  mihoyo: "./assets/visuals/companies/mihoyo.png",
+  netease_game: "./assets/visuals/companies/netease.webp",
+  lilith: "./assets/visuals/companies/lilith.png",
+  hypergryph: "./assets/visuals/companies/hypergryph.png",
+  papergames: "./assets/visuals/companies/papergames.png",
+  kuro: "./assets/visuals/companies/kuro.svg",
+  daxuan_tech: "./assets/visuals/companies/daxuan_tech.png",
 };
 const COMPANY_ENDING_BACKGROUNDS: Record<string, string> = {
   tencent: "./assets/visuals/endings/tencent.webp",
@@ -1863,6 +1903,7 @@ const ENDING_BACKGROUNDS: Record<string, string> = {
 };
 const OFFER_CATEGORY_ACCENTS: Record<string, string> = {
   "互联网大厂": "#5b8cff",
+  "游戏公司": "#a855f7",
   "外企科技": "#72c7d8",
   "咨询公司": "#c9a84c",
   "车企": "#70c998",
@@ -1877,6 +1918,7 @@ function getOfferRole(category: string): string {
   if (category === "投行") return "投资银行分析师";
   if (category === "传统路径") return "建筑与项目管理岗";
   if (category === "车企") return "智能产品经理";
+  if (category === "游戏公司") return "关卡 / 世界观策划（校招）";
   return "产品经理（校招）";
 }
 
@@ -2197,6 +2239,48 @@ const INTERNSHIP_OPTIONS: InternshipOption[] = [
     detailedAchievements: [
       "负责某MMORPG游戏支线任务文案撰写，设计沉浸式剧情体验。",
       "配置游戏道具数值表，参与经济系统平衡性测试与调优。",
+    ],
+  },
+  {
+    id: "intern_mihoyo_level",
+    title: "关卡策划实习生",
+    companyId: "mihoyo",
+    companyName: "米哈游",
+    stipend: "450 元/天 · 免费三餐",
+    description: "用建筑空间思维搭建开放世界白盒关卡，打磨玩家探索动线与视觉引导。",
+    minLogic: 66,
+    minExpression: 62,
+    detailedAchievements: [
+      "基于建筑空间序列原理设计大世界主城白盒动线，显著降低测试期玩家迷路率。",
+      "协同美术与程序完成 2 个大型秘境的兴趣点（POI）与情绪节奏落地。",
+    ],
+  },
+  {
+    id: "intern_hypergryph_world",
+    title: "世界观与场景策划实习生",
+    companyId: "hypergryph",
+    companyName: "鹰角网络",
+    stipend: "400 元/天 · 咖啡自由",
+    description: "结合历史建筑考据与工业美学，参与新区域空间设定与世界观文档撰写。",
+    minLogic: 62,
+    minExpression: 65,
+    detailedAchievements: [
+      "融合近现代建筑史考据，输出 1.5 万字核心城邦空间设定与视觉参考手册。",
+      "主导剧情演出场景的空间情绪板设计，获主美与叙事总监高度认可。",
+    ],
+  },
+  {
+    id: "intern_daxuan_narrative",
+    title: "AI 互动叙事策划实习生",
+    companyId: "daxuan_tech",
+    companyName: "大轩科技",
+    stipend: "400 元/天 · 独立工作室氛围",
+    description: "在大轩科技游戏工作室参与下一代 AI 互动叙事与跨界模拟游戏的机制设计。",
+    minLogic: 64,
+    minExpression: 64,
+    detailedAchievements: [
+      "设计建筑研究生转行题材的数值分支与秋招排期玩法原型，玩家留存表现优异。",
+      "探索大语言模型自由行动裁判与动态结局系统，推动核心玩法落地。",
     ],
   },
   {
@@ -5086,6 +5170,7 @@ type GamePhase =
   | "event_view"
   | "action_choice"
   | "action_result"
+  | "autumn_recruit"
   | "offer_choice"
   | "ending";
 
@@ -5657,6 +5742,13 @@ export function GamePage() {
   const [offerBuffs, setOfferBuffs] = useState<Record<string, number>>({});
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [receivedOffers, setReceivedOffers] = useState<Company[] | null>(null);
+  const [autumnState, setAutumnState] = useState<AutumnRecruitState | null>(null);
+  const [autumnCompleted, setAutumnCompleted] = useState(false);
+  const [autumnPassedIds, setAutumnPassedIds] = useState<string[] | null>(null);
+  const [autumnFinalScores, setAutumnFinalScores] = useState<Record<string, number>>({});
+  const [autumnPoolReveals, setAutumnPoolReveals] = useState<AutumnPoolRevealItem[]>([]);
+  const [autumnRevealDone, setAutumnRevealDone] = useState(false);
+  const [isAutumnSandbox, setIsAutumnSandbox] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("");
   const [isExportingEnding, setIsExportingEnding] = useState(false);
   const endingExportRef = useRef<HTMLDivElement>(null);
@@ -5879,6 +5971,7 @@ export function GamePage() {
     pastInternships, currentOfferedInternships, selectedInternshipIds, internshipChannel,
     internshipApplications, currentInternshipUpdates, internshipApplicationFeedback, offerBuffs,
     isResumeOpen, receivedOffers,
+    autumnState, autumnCompleted, autumnPassedIds, autumnPoolReveals,
     actionMemory,
     financeState,
     lastRoundDelta,
@@ -5895,6 +5988,7 @@ export function GamePage() {
     pastInternships, currentOfferedInternships, selectedInternshipIds, internshipChannel,
     internshipApplications, currentInternshipUpdates, internshipApplicationFeedback, offerBuffs,
     isResumeOpen, receivedOffers,
+    autumnState, autumnCompleted, autumnPassedIds, autumnPoolReveals,
     actionMemory,
     financeState,
     lastRoundDelta,
@@ -5979,6 +6073,10 @@ export function GamePage() {
     setReceivedOffers(Array.isArray(data.receivedOffers)
       ? data.receivedOffers.map((savedCompany: Company) => COMPANIES.find((company) => company.id === savedCompany.id) ?? savedCompany)
       : null);
+    setAutumnState(data.autumnState ?? null);
+    setAutumnCompleted(Boolean(data.autumnCompleted));
+    setAutumnPassedIds(Array.isArray(data.autumnPassedIds) ? data.autumnPassedIds : null);
+    setAutumnPoolReveals(Array.isArray(data.autumnPoolReveals) ? data.autumnPoolReveals : []);
     setCurrentRunUnlockedAchievements(
       Array.isArray(data.currentRunUnlockedAchievements)
         ? data.currentRunUnlockedAchievements.filter((id: unknown): id is string => typeof id === "string")
@@ -7164,6 +7262,53 @@ export function GamePage() {
     let nextSem = semester;
     let nextRd = round + 1;
     if (nextRd > 4) {
+      // 研三·上学期结束 → 进入 4 周精细化「金九银十 · 秋招日程模式」
+      if (semester === 5 && !autumnCompleted) {
+        const snapshot: AutumnStatsSnapshot = {
+          arch: statsAfterPassive.arch,
+          logic: statsAfterPassive.logic,
+          expression: statsAfterPassive.expression,
+          english: statsAfterPassive.english,
+          structured: statsAfterPassive.structured,
+          stress: statsAfterPassive.stress,
+          network: statsAfterPassive.network,
+          money: statsAfterPassive.money,
+          selfDoubt: statsAfterPassive.selfDoubt,
+          ageAnxiety: statsAfterPassive.ageAnxiety,
+          mentorFavorability: statsAfterPassive.mentorFavorability,
+          dataSense: statsAfterPassive.dataSense ?? 40,
+          visualTaste: statsAfterPassive.visualTaste ?? 55,
+          writingDepth: statsAfterPassive.writingDepth ?? 45,
+          codeBasic: statsAfterPassive.codeBasic ?? 30,
+          commercial: statsAfterPassive.commercial ?? 40,
+          industryResearch: statsAfterPassive.industryResearch ?? 40,
+          negotiation: statsAfterPassive.negotiation ?? 40,
+          leadership: statsAfterPassive.leadership ?? 40,
+          empathy: statsAfterPassive.empathy ?? 50,
+          execution: statsAfterPassive.execution ?? 50,
+          fastLearning: statsAfterPassive.fastLearning ?? 50,
+          alignment: statsAfterPassive.alignment ?? 50,
+          reputation: statsAfterPassive.reputation ?? 45,
+          health: statsAfterPassive.health ?? 70,
+          riskTolerance: statsAfterPassive.riskTolerance ?? 50,
+          aestheticTheory: statsAfterPassive.aestheticTheory ?? 55,
+          infoChannels: statsAfterPassive.infoChannels ?? 45,
+          thesisScore: statsAfterPassive.thesisScore ?? 60,
+        };
+        const initialAutumn = createInitialAutumnState(snapshot);
+        setAutumnState(initialAutumn);
+        tracker.track(
+          "autumn_enter",
+          {
+            is_sandbox: false,
+            internship_count: pastInternships.length,
+            referral_tokens: initialAutumn.referralTokens,
+          },
+          { phase: "autumn_recruit", statsSnapshot: snapshot as unknown as Record<string, unknown> }
+        );
+        setPhase("autumn_recruit");
+        return;
+      }
       nextRd = 1;
       nextSem = semester + 1;
       // 学期切换：清空本学期行为计数
@@ -7621,6 +7766,12 @@ export function GamePage() {
     setCareerInboxNotificationCount(0);
     setOfferBuffs({});
     setReceivedOffers(null);
+    setAutumnState(null);
+    setAutumnCompleted(false);
+    setAutumnPassedIds(null);
+    setAutumnPoolReveals([]);
+    setAutumnRevealDone(false);
+    setIsAutumnSandbox(false);
     setActiveCampusEvent(null);
     setCampusEventResult(null);
     setGlobalEndingStats(null);
@@ -7846,6 +7997,60 @@ export function GamePage() {
           </button>
           <button type="button" onClick={() => { setLocalSaveFeedback(""); setLocalSaveSlots(readLocalSaveSlotSummaries()); setIsSettingsOpen(true); }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.025] py-2.5 text-[12px] text-slate-400 transition hover:border-[#c9a84c]/25 hover:text-[#dec678]">
             <FolderOpen size={14} />查看三个存档格
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const demoStats: Stats = {
+                arch: 68, logic: 74, expression: 70, english: 72, structured: 73,
+                stress: 65, network: 58, money: 45, selfDoubt: 24, ageAnxiety: 28,
+                mentorFavorability: 58, dataSense: 56, visualTaste: 66, writingDepth: 54,
+                codeBasic: 42, commercial: 52, industryResearch: 50, negotiation: 48,
+                leadership: 48, empathy: 58, execution: 62, fastLearning: 60,
+                alignment: 55, reputation: 52, health: 74, riskTolerance: 55,
+                aestheticTheory: 60, infoChannels: 55, thesisScore: 66,
+              };
+              const snap: AutumnStatsSnapshot = {
+                ...(demoStats as unknown as AutumnStatsSnapshot),
+                thesisScore: demoStats.thesisScore ?? 66,
+              };
+              setCharacter({
+                name: playerNameInput.trim() || "秋招体验生",
+                undergradTier: 4,
+                undergradSchool: "东南大学",
+                masterTier: 4,
+                masterSchool: "东南大学",
+                isOverseas: false,
+              });
+              setIsAutumnSandbox(true);
+              setSelectedOfferId(null);
+              setEnding(null);
+              setStats(demoStats);
+              setInitialStats(demoStats);
+              setSemester(5);
+              setRound(4);
+              setAutumnCompleted(false);
+              setAutumnPassedIds(null);
+              setAutumnPoolReveals([]);
+              setAutumnRevealDone(false);
+              setReceivedOffers(null);
+              const initialAutumn = createInitialAutumnState(snap);
+              tracker.startGame();
+              tracker.track(
+                "autumn_enter",
+                {
+                  is_sandbox: true,
+                  internship_count: 0,
+                  referral_tokens: initialAutumn.referralTokens,
+                },
+                { phase: "autumn_recruit", statsSnapshot: snap as unknown as Record<string, unknown> }
+              );
+              setAutumnState(initialAutumn);
+              setPhase("autumn_recruit");
+            }}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#c9a84c]/30 bg-[#c9a84c]/10 py-2.5 text-[12px] font-medium text-[#e8cf86] transition hover:border-[#c9a84c]/60 hover:bg-[#c9a84c]/18"
+          >
+            <BriefcaseBusiness size={14} />直接体验 · 研三秋招日程（4周沙盒）
           </button>
           <ResourcePreloadStatus />
           <div className="mt-3 flex flex-col items-center gap-1 text-[11px]" style={{ color: "rgba(180,200,240,0.3)" }}>
@@ -9646,15 +9851,209 @@ export function GamePage() {
     );
   }
 
+  // ── 研三秋招 4周日程模式
+  if (phase === "autumn_recruit" && stats && autumnState) {
+    const autumnCompanies: AutumnCompanyInfo[] = COMPANIES.map((c) => {
+      const meta = COMPANY_OFFER_META[c.id] ?? { salary: "面议", perks: c.description, level: "中厂" };
+      return {
+        id: c.id,
+        name: c.name,
+        category: c.category,
+        thresholds: c.thresholds as Record<string, number>,
+        description: c.description,
+        salary: meta.salary,
+        perks: meta.perks,
+        level: meta.level,
+        logo: IS_TAPTAP_BUILD ? undefined : COMPANY_LOGOS[c.id],
+      };
+    });
+
+    const autumnStatsSnapshot: AutumnStatsSnapshot = {
+      arch: stats.arch,
+      logic: stats.logic,
+      expression: stats.expression,
+      english: stats.english,
+      structured: stats.structured,
+      stress: stats.stress,
+      network: stats.network,
+      money: stats.money,
+      selfDoubt: stats.selfDoubt,
+      ageAnxiety: stats.ageAnxiety,
+      mentorFavorability: stats.mentorFavorability,
+      dataSense: stats.dataSense ?? 40,
+      visualTaste: stats.visualTaste ?? 55,
+      writingDepth: stats.writingDepth ?? 45,
+      codeBasic: stats.codeBasic ?? 30,
+      commercial: stats.commercial ?? 40,
+      industryResearch: stats.industryResearch ?? 40,
+      negotiation: stats.negotiation ?? 40,
+      leadership: stats.leadership ?? 40,
+      empathy: stats.empathy ?? 50,
+      execution: stats.execution ?? 50,
+      fastLearning: stats.fastLearning ?? 50,
+      alignment: stats.alignment ?? 50,
+      reputation: stats.reputation ?? 45,
+      health: stats.health ?? 70,
+      riskTolerance: stats.riskTolerance ?? 50,
+      aestheticTheory: stats.aestheticTheory ?? 55,
+      infoChannels: stats.infoChannels ?? 45,
+      thesisScore: stats.thesisScore ?? 60,
+    };
+
+    return (
+      <AutumnRecruitStage
+        state={autumnState}
+        stats={autumnStatsSnapshot}
+        companies={autumnCompanies}
+        offerBuffs={offerBuffs}
+        internshipCount={pastInternships.length}
+        isSandbox={isAutumnSandbox}
+        onUpdate={(nextAutumnState, nextAutumnStats) => {
+          setAutumnState(nextAutumnState);
+          setStats((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  stress: nextAutumnStats.stress,
+                  selfDoubt: nextAutumnStats.selfDoubt,
+                  ageAnxiety: nextAutumnStats.ageAnxiety,
+                  mentorFavorability: nextAutumnStats.mentorFavorability,
+                  thesisScore: nextAutumnStats.thesisScore,
+                  logic: nextAutumnStats.logic,
+                  expression: nextAutumnStats.expression,
+                }
+              : prev
+          );
+        }}
+        onFinishAutumn={(passedCompanyIds, finalAutumnStats) => {
+          setStats((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  stress: finalAutumnStats.stress,
+                  selfDoubt: finalAutumnStats.selfDoubt,
+                  ageAnxiety: finalAutumnStats.ageAnxiety,
+                  mentorFavorability: finalAutumnStats.mentorFavorability,
+                  thesisScore: finalAutumnStats.thesisScore,
+                  logic: finalAutumnStats.logic,
+                  expression: finalAutumnStats.expression,
+                }
+              : prev
+          );
+          // 不在秋招结束时立刻公布 Offer，保留“终面通过/横向泡池”名单与终面表现分，留到结局前统一开奖
+          setAutumnPassedIds(passedCompanyIds);
+          setAutumnFinalScores(autumnState ? getFinalPassedScoreMap(autumnState) : {});
+          setReceivedOffers(null);
+          setAutumnPoolReveals([]);
+          setAutumnRevealDone(false);
+          setAutumnCompleted(true);
+          setAutumnState(null);
+          // 沙盒直通模式直接去 Offer 揭晓页，正常流程进入研三·下学期带着悬念收尾
+          if (isAutumnSandbox || !character) {
+            setPhase("offer_choice");
+          } else {
+            setSemester(6);
+            setRound(1);
+            setActionMemory((prev) => resetSemesterActions(prev));
+            setDesktopGameSection("map");
+            setPhase("action_choice");
+          }
+        }}
+        onReturnHome={() => {
+          setAutumnState(null);
+          setIsAutumnSandbox(false);
+          setPhase("intro");
+        }}
+      />
+    );
+  }
+
   // ── offer 选择页（结局前，让玩家选定具体 offer）
   if (phase === "offer_choice" && stats) {
     if (!receivedOffers) {
-      // 首次计算本局游戏拿到的随机offer
-      setReceivedOffers(checkQualifiedCompanies(stats, offerBuffs, pastInternships));
+      if (autumnPassedIds !== null) {
+        // 秋招终面横向泡池正式开奖：逐家结算为「正式 OC」「无 HC」「终面后一直没消息」
+        const autumnCompanies: AutumnCompanyInfo[] = COMPANIES.map((c) => {
+          const meta = COMPANY_OFFER_META[c.id] ?? { salary: "面议", perks: c.description, level: "中厂" };
+          return {
+            id: c.id,
+            name: c.name,
+            category: c.category,
+            thresholds: c.thresholds as Record<string, number>,
+            description: c.description,
+            salary: meta.salary,
+            perks: meta.perks,
+            level: meta.level,
+          };
+        });
+        const snap: AutumnStatsSnapshot = {
+          ...(stats as unknown as AutumnStatsSnapshot),
+          dataSense: stats.dataSense ?? 40,
+          visualTaste: stats.visualTaste ?? 55,
+          writingDepth: stats.writingDepth ?? 45,
+          codeBasic: stats.codeBasic ?? 30,
+          commercial: stats.commercial ?? 40,
+          industryResearch: stats.industryResearch ?? 40,
+          negotiation: stats.negotiation ?? 40,
+          leadership: stats.leadership ?? 40,
+          empathy: stats.empathy ?? 50,
+          execution: stats.execution ?? 50,
+          fastLearning: stats.fastLearning ?? 50,
+          alignment: stats.alignment ?? 50,
+          reputation: stats.reputation ?? 45,
+          health: stats.health ?? 70,
+          riskTolerance: stats.riskTolerance ?? 50,
+          aestheticTheory: stats.aestheticTheory ?? 55,
+          infoChannels: stats.infoChannels ?? 45,
+          thesisScore: stats.thesisScore ?? 60,
+        };
+        const { offeredIds, reveals } = resolveFinalPoolOutcomes(
+          autumnPassedIds,
+          autumnCompanies,
+          snap,
+          offerBuffs,
+          pastInternships.length,
+          Math.random,
+          {
+            education: character
+              ? {
+                  undergradTier: character.undergradTier,
+                  masterTier: character.masterTier,
+                  isOverseas: character.isOverseas,
+                }
+              : null,
+            internships: pastInternships.map((i) => ({
+              id: i.id,
+              companyId: i.companyId,
+              companyName: i.companyName,
+            })),
+            finalScoreDeltas: autumnFinalScores,
+          }
+        );
+        const offeredCompanies = offeredIds
+          .map((id) => COMPANIES.find((c) => c.id === id))
+          .filter((c): c is Company => Boolean(c));
+        setAutumnPoolReveals(reveals);
+        setReceivedOffers(offeredCompanies);
+      } else {
+        // 兼容旧存档：沿用原判定
+        setReceivedOffers(checkQualifiedCompanies(stats, offerBuffs, pastInternships));
+      }
       return null;
     }
 
     const qualified = receivedOffers;
+
+    // 秋招终面横向开奖仪式动画（未拆封前先展示悬念封缄动画，揭晓薪资与 OC/无HC/没消息）
+    if (autumnPoolReveals.length > 0 && !autumnRevealDone) {
+      return (
+        <AutumnRevealSequence
+          reveals={autumnPoolReveals}
+          isSandbox={isAutumnSandbox}
+          onComplete={() => setAutumnRevealDone(true)}
+        />
+      );
+    }
 
 
     const handleConfirmOffer = () => {
@@ -9669,16 +10068,26 @@ export function GamePage() {
       const finalEnding = calculateEndingWithOffer(stats, selectedOfferId);
       // === 埋点 ending_reach（正常结局，走 offer 选择）===
       const selectedCompany = selectedOfferId ? COMPANIES.find((c) => c.id === selectedOfferId) : null;
+      const selectedReveal = selectedOfferId
+        ? autumnPoolReveals.find((r) => r.companyId === selectedOfferId && r.outcome === "offered") ?? null
+        : null;
       tracker.track("ending_reach", {
         ending_id: finalEnding.id,
         ending_title: finalEnding.title,
         is_early_ending: false,
         early_trigger_reason: null,
         ending_turn_index: 23,
+        is_autumn_sandbox: isAutumnSandbox,
         final_stats: stats,
         offer_name: selectedCompany?.name ?? null,
         offer_id: selectedOfferId,
+        offer_category: selectedCompany?.category ?? null,
         offer_level: selectedOfferId ? COMPANY_OFFER_META[selectedOfferId]?.level ?? null : null,
+        offer_salary_tier: selectedReveal?.salaryTier ?? null,
+        offer_annual_wan: selectedReveal?.annualTotalWan ?? null,
+        offer_salary_display:
+          selectedReveal?.salary ??
+          (selectedOfferId ? COMPANY_OFFER_META[selectedOfferId]?.salary ?? null : null),
         offer_count_total: qualified.length,
         internship_count: internshipApplications.length,
       }, {
@@ -9737,10 +10146,22 @@ export function GamePage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {qualified.map((c) => {
                 const meta = COMPANY_OFFER_META[c.id] ?? { salary: "面议", perks: c.description, level: "中厂" as const };
+                const dynReveal = autumnPoolReveals.find((r) => r.companyId === c.id && r.outcome === "offered");
+                const displaySalary = dynReveal?.salary ?? meta.salary;
+                const tierLabel =
+                  dynReveal?.salaryTier === "ssp"
+                    ? "👑 SSP"
+                    : dynReveal?.salaryTier === "sp"
+                    ? "⭐ SP"
+                    : dynReveal
+                    ? "白菜价"
+                    : null;
                 const selected = selectedOfferId === c.id;
                 const companyAccent = OFFER_CATEGORY_ACCENTS[c.category] ?? accent;
                 const logo = IS_TAPTAP_BUILD ? undefined : COMPANY_LOGOS[c.id];
-                const perkItems = meta.perks.split("·").map((item) => item.trim()).filter(Boolean);
+                const perkItems = (dynReveal?.salaryTags && dynReveal.salaryTags.length > 0
+                  ? dynReveal.salaryTags
+                  : meta.perks.split("·").map((item) => item.trim()).filter(Boolean));
                 return (
                   <button
                     key={c.id}
@@ -9756,6 +10177,17 @@ export function GamePage() {
                   >
                     <span className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-5">
                       <span className="absolute left-3 top-3 z-10 max-w-[70%] truncate rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-sm" style={{ background: "rgba(7,12,27,0.82)", color: companyAccent }}>{c.category}</span>
+                      {tierLabel && (
+                        <span
+                          className="absolute bottom-3 left-3 z-10 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-sm"
+                          style={{
+                            background: dynReveal?.salaryTier === "ssp" ? "#c9a84c" : dynReveal?.salaryTier === "sp" ? "#7c3aed" : "rgba(7,12,27,0.82)",
+                            color: dynReveal?.salaryTier === "ssp" ? "#070d1c" : "#ffffff",
+                          }}
+                        >
+                          {tierLabel}
+                        </span>
+                      )}
                       {selected && <span className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full bg-[#c9a84c] px-2.5 py-1 text-[10px] font-semibold text-[#07101d] shadow-md"><CheckCircle2 size={12} />已选择</span>}
                       {logo ? (
                         <img src={logo} alt={c.name + "公司图标"} className="h-full w-full scale-105 object-contain transition-transform duration-200 group-hover:scale-110" />
@@ -9770,11 +10202,16 @@ export function GamePage() {
                           <span className="block truncate text-[17px] font-semibold" style={{ color: textPrimary }}>{c.name}</span>
                           <span className="mt-1 block truncate text-[11px]" style={{ color: textSecondary }}>{getOfferRole(c.category)}</span>
                         </span>
-                        <span className="shrink-0 text-right text-[15px] font-semibold" style={{ color: accent }}>{meta.salary}</span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-[15px] font-semibold" style={{ color: accent }}>{displaySalary}</span>
+                          {dynReveal?.extraPackage && (
+                            <span className="mt-0.5 block text-[10px] font-medium text-emerald-300">{dynReveal.extraPackage}</span>
+                          )}
+                        </span>
                       </span>
                       <span className="mt-3 block truncate text-[11px]" style={{ color: textSecondary }}>{c.description}</span>
-                      <span className="mt-3 flex gap-1.5 overflow-hidden">
-                        {perkItems.slice(0, 2).map((perk) => <span key={perk} className="shrink-0 rounded-md border border-white/[0.07] bg-white/[0.035] px-2 py-1 text-[9px]" style={{ color: textSecondary }}>{perk}</span>)}
+                      <span className="mt-3 flex flex-wrap gap-1.5 overflow-hidden">
+                        {perkItems.slice(0, 3).map((perk) => <span key={perk} className="shrink-0 rounded-md border border-white/[0.07] bg-white/[0.035] px-2 py-1 text-[9px]" style={{ color: textSecondary }}>{perk}</span>)}
                       </span>
                     </span>
                   </button>
@@ -9793,13 +10230,26 @@ export function GamePage() {
                 <p className="text-[14px]" style={{ color: textSecondary }}>准备查看最终结局。</p>
               )}
             </div>
-            <button
-              onClick={handleConfirmOffer}
-              className="w-full shrink-0 rounded-xl px-7 py-3.5 text-[14px] font-semibold transition-all hover:opacity-90 sm:w-auto"
-              style={{ background: (!selectedOfferId && qualified.length > 0) ? "rgba(255,255,255,0.1)" : accent, color: (!selectedOfferId && qualified.length > 0) ? textSecondary : "#070d1c" }}
-            >
-              {(!selectedOfferId && qualified.length > 0) ? "放弃 Offer 并查看结局" : "确认选择，查看结局 →"}
-            </button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAutumnSandbox(false);
+                  setPhase("intro");
+                }}
+                className="w-full shrink-0 rounded-xl border border-white/15 px-5 py-3.5 text-[14px] text-slate-300 transition hover:bg-white/10 hover:text-white sm:w-auto"
+              >
+                返回主页
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmOffer}
+                className="w-full shrink-0 rounded-xl px-7 py-3.5 text-[14px] font-semibold transition-all hover:opacity-90 sm:w-auto"
+                style={{ background: (!selectedOfferId && qualified.length > 0) ? "rgba(255,255,255,0.1)" : accent, color: (!selectedOfferId && qualified.length > 0) ? textSecondary : "#070d1c" }}
+              >
+                {(!selectedOfferId && qualified.length > 0) ? "放弃 Offer 并查看结局" : "确认选择，查看结局 →"}
+              </button>
+            </div>
           </div>
 
           <AIAssistant gameContext={{ character, stats, mentor, semester, phase, ending }} />
@@ -9836,9 +10286,9 @@ export function GamePage() {
     ].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
     const offerCountMap = new Map(globalDistribution?.offers.map((item) => [item.name, item.count]) ?? []);
     const knownOfferNames = new Set(COMPANIES.map((company) => company.name));
-    const offerLevelOrder = ["大厂", "中厂", "咨询", "投行", "车企", "外企", "小厂", "传统", "其他"];
+    const offerLevelOrder = ["大厂", "游戏", "中厂", "咨询", "投行", "车企", "外企", "小厂", "传统", "其他"];
     const offerLevelAccents: Record<string, string> = {
-      大厂: "#5b8cff", 外企: "#72c7d8", 咨询: "#c9a84c", 投行: "#d8bd69", 车企: "#70c998",
+      大厂: "#5b8cff", 游戏: "#a855f7", 外企: "#72c7d8", 咨询: "#c9a84c", 投行: "#d8bd69", 车企: "#70c998",
       中厂: "#a78bfa", 小厂: "#f59e5b", 传统: "#94a3b8", 其他: "#64748b",
     };
     const totalOfferCount = (globalDistribution?.offers ?? []).reduce((sum, item) => sum + item.count, 0);
@@ -10204,21 +10654,21 @@ export function GamePage() {
                 <div>
                   <p className="text-[13px] mb-1.5" style={{ color: textSecondary }}>本科</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[16px] leading-tight">{character.undergradSchool}</span>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded leading-none shrink-0" style={{ background: `${TIER_COLORS[character.undergradTier]}20`, color: TIER_COLORS[character.undergradTier] }}>
-                      {TIER_LABELS[character.undergradTier]}
+                    <span className="text-[16px] leading-tight">{character?.undergradSchool ?? "东南大学"}</span>
+                    <span className="text-[11px] px-1.5 py-0.5 rounded leading-none shrink-0" style={{ background: `${TIER_COLORS[character?.undergradTier ?? 4]}20`, color: TIER_COLORS[character?.undergradTier ?? 4] }}>
+                      {TIER_LABELS[character?.undergradTier ?? 4]}
                     </span>
                   </div>
                 </div>
                 <div>
                   <p className="text-[13px] mb-1.5" style={{ color: textSecondary }}>硕士</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[16px] leading-tight">{character.masterSchool}</span>
-                    {character.isOverseas ? (
+                    <span className="text-[16px] leading-tight">{character?.masterSchool ?? "东南大学"}</span>
+                    {character?.isOverseas ? (
                       <span className="text-[11px] px-1.5 py-0.5 rounded leading-none shrink-0" style={{ background: "#4a9eff20", color: "#4a9eff" }}>海外留学</span>
                     ) : (
-                      <span className="text-[11px] px-1.5 py-0.5 rounded leading-none shrink-0" style={{ background: `${TIER_COLORS[character.masterTier]}20`, color: TIER_COLORS[character.masterTier] }}>
-                        {TIER_LABELS[character.masterTier]}
+                      <span className="text-[11px] px-1.5 py-0.5 rounded leading-none shrink-0" style={{ background: `${TIER_COLORS[character?.masterTier ?? 4]}20`, color: TIER_COLORS[character?.masterTier ?? 4] }}>
+                        {TIER_LABELS[character?.masterTier ?? 4]}
                       </span>
                     )}
                   </div>
