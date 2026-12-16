@@ -75,7 +75,22 @@ function getOrCreateAnonId(): string {
 }
 
 function detectPlatform(): string {
-  const ua = navigator.userAgent.toLowerCase();
+  // 1. TapTap 独立构建模式直接标记为 taptap
+  if (import.meta.env.MODE === "taptap") return "taptap";
+
+  // 2. 运行时检测造化宿主（PlatformClient.__runtime / 域名 / 预览参数）或 TapTap 容器
+  if (typeof window !== "undefined") {
+    const win = window as unknown as { PlatformClient?: { __runtime?: unknown } };
+    if (win.PlatformClient?.__runtime) return "zaohua";
+    const hostAndRef = `${window.location.hostname} ${document.referrer || ""}`.toLowerCase();
+    if (hostAndRef.includes("zaohua.qq.com") || window.location.search.includes("zaohuaSession=")) {
+      return "zaohua";
+    }
+    if (hostAndRef.includes("taptap")) return "taptap";
+  }
+
+  // 3. 小程序 / 普通网页（Vercel 等）
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent.toLowerCase() : "";
   if (/miniprogram/.test(ua)) return "mp";
   return "web";
 }

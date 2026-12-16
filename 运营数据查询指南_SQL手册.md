@@ -29,26 +29,29 @@
 
 ---
 
-### 场景 1：大盘活跃——每天有多少人玩？开了多少局？
+### 场景 1：大盘活跃——每天有多少人玩？各渠道占比多少？
 
-**什么时候看**：做每日/每周日报，看拉新和复玩情况。
+**什么时候看**：做每日/每周日报，看拉新、复玩以及各渠道（网页版 / 造化 / TapTap）表现。
 
 ```sql
 select
   date(created_at at time zone 'Asia/Shanghai') as 日期,
+  case platform
+    when 'taptap' then 'TapTap'
+    when 'zaohua' then '造化'
+    when 'mp'     then '小程序'
+    else '网页版'
+  end                                           as 渠道,
   count(distinct anonymous_id)                  as 活跃人数,
   count(distinct game_id)                       as 总开局数,
-  count(distinct case when event_name = 'game_start' then game_id end) as 正式开局数,
-  count(distinct case when event_name = 'autumn_enter'
-                      and event_params->>'is_sandbox' = 'true'
-                      then game_id end)         as 沙盒体验局数
+  count(distinct case when event_name = 'game_start' then game_id end) as 正式开局数
 from game_events
 where created_at >= now() - interval '7 days'
-group by 1
-order by 1 desc;
+group by 1, 2
+order by 1 desc, 活跃人数 desc;
 ```
 
-**怎么看懂**：如果「总开局数 ÷ 活跃人数」大于 1.5，说明很多玩家会反复重开刷不同结局。
+**怎么看懂**：如果「总开局数 ÷ 活跃人数」大于 1.5，说明很多玩家会反复重开刷不同结局。如果想把所有渠道合在一起看总大盘，把 `case platform ... as 渠道,` 和 `group by 1, 2` 里的 `, 2` 删掉即可。
 
 ---
 
@@ -305,6 +308,7 @@ where event_name = 'autumn_reveal_complete'
 | **改时间范围**（如看最近 30 天） | 把 `interval '7 days'` 改成 `interval '30 days'` |
 | **查指定某一天**（如 12 月 16 日） | 把时间条件换成 `created_at >= '2026-12-16 00:00:00+08' and created_at < '2026-12-17 00:00:00+08'` |
 | **只看正式局，排除沙盒** | 加上 `and coalesce(event_params->>'is_sandbox', event_params->>'is_autumn_sandbox', 'false') = 'false'` |
+| **只看某一个渠道**（TapTap / 造化 / 网页） | 加上 `and platform = 'taptap'`（或 `'zaohua'` / `'web'`） |
 | **只看电脑端 / 只看手机端** | 加上 `and is_desktop_layout = true`（电脑端）或 `false`（手机端） |
 | **导出做 PPT 图表** | 跑完 SQL 后点表格右上角 **Download CSV**，拖进 Excel / 飞书多维表格即可 |
 
